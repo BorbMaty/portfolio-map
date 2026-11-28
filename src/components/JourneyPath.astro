@@ -1,0 +1,110 @@
+---
+/**
+ * Mobile journey path (< 768 px, where the pan/zoom map is hidden): the realm's landmarks as a vertical journey,
+ * arriving by sea and climbing to the peak (JOURNEY in regions.ts). Each stop is a link card with a round crop of
+ * the map around its landmark. The crops all reuse /map/preview.webp, zoomed and positioned with CSS: one small
+ * image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
+ */
+import { getProjects } from '../lib/content';
+import { CROP_ZOOM, cropPosition } from '../map/crop';
+import { getLandmarks } from '../map/landmarks';
+import { readMapImageSize } from '../map/mapImage';
+import { regions, JOURNEY } from '../map/regions';
+
+const projects = await getProjects();
+const landmarks = await getLandmarks();
+const { width, height } = readMapImageSize();
+
+const stops = JOURNEY.flatMap((id) => {
+  const l = landmarks.find((m) => m.id === id);
+  if (!l) return []; // a draft project's region: not on the journey yet
+  const slug = regions.find((r) => r.id === id)?.projectSlug;
+  const pitch = projects.find((p) => p.data.slug === slug)?.data.pitch;
+  const crop = { backgroundPosition: cropPosition(l.x, l.y, height / width), backgroundSize: `${CROP_ZOOM * 100}% auto` };
+  return [{ ...l, pitch, crop }];
+});
+---
+
+<ol class="journey" aria-label="Journey through the realm">
+  {
+    stops.map((s) => (
+      <li>
+        <a href={s.href}>
+          <span class="crop" style={s.crop} aria-hidden="true" />
+          <span class="text">
+            <span class="region">{s.name}</span>
+            <span class="title">{s.label}</span>
+            {s.pitch && <span class="pitch">{s.pitch}</span>}
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .journey {
+    position: relative;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The path: each stop draws the dashes from its crop's centre to the next crop's centre. Crops sit at the top of
+     each stop (align-items below), so a centre is always 2.5rem below its stop's top, and the next one is
+     1.25rem (the gap) + 2.5rem below this stop's bottom. 1.5px centres the 3px line on the 5rem crop. */
+  .journey li {
+    position: relative;
+  }
+  .journey li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 2.5rem;
+    bottom: -3.75rem;
+    left: calc(2.5rem - 1.5px);
+    border-left: 3px dashed var(--border);
+  }
+  .journey li + li {
+    margin-top: 1.25rem;
+  }
+  .journey a {
+    position: relative; /* above the path line */
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .crop {
+    flex: none;
+    width: 5rem;
+    aspect-ratio: 1;
+    border: 3px solid var(--surface);
+    border-radius: 50%;
+    background-image: url('/map/preview.webp');
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  .text {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .journey a:hover .text {
+    border-color: var(--accent);
+  }
+  .region {
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .title {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .pitch {
+    font-size: 0.9rem;
+  }
+</style>

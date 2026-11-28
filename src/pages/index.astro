@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { cvPdfName, getCv, getProjects, isEmail, isUrl } from '../lib/content';
 
+import JourneyPath from '../components/JourneyPath.astro';
 import MapIsland from '../map/MapIsland';
 import { getLandmarks } from '../map/landmarks';
 import { readMapImageSize } from '../map/mapImage';
@@ -38,13 +39,15 @@ const cardWidths = [320, 660, 990, 1320];
 
   <section id="map" class="wrap" aria-labelledby="map-heading">
     <h2 id="map-heading">The map</h2>
-    <p class="map-mobile-note">The map is made for larger screens. Every region is in the <a href="#projects">quest log</a> below.</p>
+    <p class="map-mobile-note">On small screens the realm is a journey: <a href="#projects">follow it</a> below.</p>
     {/* client:visible: no map JS until the map scrolls into view (never on phones, where it is hidden). */}
     <MapIsland client:visible landmarks={landmarks} width={mapSize.width} height={mapSize.height} />
   </section>
 
   <section id="projects" class="wrap" aria-labelledby="quest-log">
     <h2 id="quest-log">Quest log</h2>
+    {/* Phones get the journey instead of the card grid (decided 2026-11-29: same projects, shown once). */}
+    <div class="journey-wrap"><JourneyPath /></div>
     <ul class="quests" role="list">
       {
         projects.map((p) => (
@@ -98,7 +101,8 @@ const cardWidths = [320, 660, 990, 1320];
     gap: 0.75rem;
   }
   @media (min-width: 768px) {
-    .map-mobile-note {
+    .map-mobile-note,
+    .journey-wrap {
       display: none;
     }
   }
@@ -109,6 +113,12 @@ const cardWidths = [320, 660, 990, 1320];
     gap: 1rem;
     padding: 0;
     list-style: none;
+  }
+  /* Phones get the journey path instead (after the rule above, which would otherwise win). */
+  @media (max-width: 767px) {
+    .quests {
+      display: none;
+    }
   }
   .quest {
     position: relative;
