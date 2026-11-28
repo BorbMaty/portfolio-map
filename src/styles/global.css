@@ -41,8 +41,7 @@
 }
 
 :root {
-  --font-display: 'Cinzel', Georgia, serif;
-  --font-body: 'Inter Variable', system-ui, sans-serif;
+  /* --font-display and --font-body come from the Fonts API (astro.config.mjs). */
   --radius: 6px;
   --max: 68rem;
 }
