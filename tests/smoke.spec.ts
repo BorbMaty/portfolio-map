@@ -350,3 +350,73 @@ test('a project page reads in full without JS', async ({ browser }) => {
   await expect(page.locator('.panel h1')).toBeVisible();
   await context.close();
 });
+
+// Phase 2.5 gate: the map works with the keyboard alone.
+/** Press Tab (or Shift+Tab) until the focused element matches `selector`; fails after `max` presses. */
+async function tabTo(page: import('@playwright/test').Page, selector: string, { back = false, max = 60 } = {}) {
+  for (let i = 0; i < max; i++) {
+    if (await page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector)) return;
+    await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+  }
+  throw new Error(`Tab never reached ${selector}`);
+}
+
+const firstLandmarkX = async (page: import('@playwright/test').Page) =>
+  (await page.locator('.map-landmarks li').first().boundingBox())!.x;
+
+test('keyboard only: pan and zoom the map, then open a landmark with Enter', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // jumps instead of animations, so positions read at once
+  await openLiveMap(page);
+
+  // The canvas is a named tab stop; = zooms, arrows pan, 0 goes back to the whole map (OpenSeadragon keys).
+  await tabTo(page, '.openseadragon-canvas');
+  await expect(page.locator('.openseadragon-canvas')).toHaveAttribute('aria-label', /arrow keys/);
+  // The first landmark (the Watchtower) is right of centre: zooming in pushes it further right, panning right
+  // moves it left. Directions, not just "moved", so a zoom still settling can't pass for a pan.
+  const home = await firstLandmarkX(page);
+  await page.keyboard.press('=');
+  await expect.poll(() => firstLandmarkX(page)).toBeGreaterThan(home + 5);
+  await page.waitForTimeout(400); // OpenSeadragon's key zoom runs for ~200 ms; read the settled position
+  const zoomed = await firstLandmarkX(page);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => firstLandmarkX(page)).toBeLessThan(zoomed - 20);
+  await page.keyboard.press('0');
+  await expect.poll(() => firstLandmarkX(page)).toBeCloseTo(home, 0);
+
+  // Zoom buttons answer Enter and Space.
+  await tabTo(page, '.map-zoom button[aria-label="Zoom in"]');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => firstLandmarkX(page)).not.toBeCloseTo(home, 0);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space'); // zoom out, back to the whole map
+  await expect.poll(() => firstLandmarkX(page)).toBeCloseTo(home, 0);
+
+  // Back to the landmarks: a visible focus ring, and Enter opens the project.
+  await tabTo(page, '.map-landmarks a[href^="/projects/"]', { back: true });
+  const href = await page.evaluate(() => document.activeElement!.getAttribute('href'));
+  // The site's own ring (global.css: 3px solid), not just the browser default `auto`.
+  const ring = await page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement!);
+    return `${s.outlineStyle} ${s.outlineWidth}`;
+  });
+  expect(ring).toBe('solid 3px');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page.locator('.panel h1')).toBeVisible();
+});
+
+test('reduced motion: Enter on a landmark is a plain link, no flight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openLiveMap(page);
+  // A flight starts by cancelling the link's default action. Record whether that happened, then stop the
+  // navigation so the page stays to be read. (Timing can't tell: with reduced motion a flight would be instant.)
+  await page.evaluate(() =>
+    document.addEventListener('click', (e) => {
+      (window as unknown as { flew: boolean }).flew = e.defaultPrevented;
+      e.preventDefault();
+    }),
+  );
+  await tabTo(page, '.map-landmarks a[href^="/projects/"]');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as unknown as { flew: boolean }).flew)).toBe(false);
+});
