@@ -27,8 +27,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = image ? await getImage({ src: image, width: 1200, format: 'jpeg' }) : undefined;
 const ogUrl = og ? new URL(og.src, Astro.site) : undefined;
 // The first variant of each font is its Latin file (astro.config.mjs lists latin before latin-ext).
-const latinFontUrls = ['--font-body', '--font-display'].map((v) => {
-  const url = fontData[v as keyof typeof fontData]?.[0]?.src[0]?.url;
+const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
+  const url = fontData[v]?.[0]?.src[0]?.url;
   if (!url) throw new Error(`no font file for ${v}: check the fonts in astro.config.mjs`);
   return url;
 });

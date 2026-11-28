@@ -459,6 +459,13 @@ test('only the two Latin font files are preloaded, and they exist', async ({ pag
   await page.goto('/');
   const hrefs = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!));
   expect(hrefs).toHaveLength(2);
+  // Each preloaded file must be the src of a Latin @font-face (unicode-range starting U+0000-00FF), not latin-ext:
+  // Base.astro relies on Astro keeping the variant order of astro.config.mjs.
+  const html = await page.content();
+  for (const href of hrefs) {
+    const face = html.split('@font-face').find((f) => f.includes(href));
+    expect(face, href).toMatch(/unicode-range:\s*U\+0000-00FF/);
+  }
   for (const href of hrefs) {
     const res = await request.get(href);
     expect(res.status()).toBe(200);
