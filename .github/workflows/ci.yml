@@ -61,6 +61,8 @@ jobs:
         with:
           name: lighthouse
           path: .lighthouseci
+          # .lighthouseci is a hidden folder; upload-artifact v4 skips hidden files unless told otherwise.
+          include-hidden-files: true
           if-no-files-found: ignore
 
       # Deploy only from main, and only once the Cloudflare project and SITE_URL are set (otherwise OG/canonical URLs point to localhost).
