@@ -6,39 +6,23 @@
  * image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
  */
 import { getProjects } from '../lib/content';
+import { CROP_ZOOM, cropPosition } from '../map/crop';
 import { getLandmarks } from '../map/landmarks';
 import { readMapImageSize } from '../map/mapImage';
-import { JOURNEY } from '../map/regions';
-
-/** How far the crops zoom into the map: each round crop shows 1/CROP_ZOOM of the map width. */
-const CROP_ZOOM = 3;
+import { regions, JOURNEY } from '../map/regions';
 
 const projects = await getProjects();
 const landmarks = await getLandmarks();
 const { width, height } = readMapImageSize();
-const aspect = height / width;
 
 const stops = JOURNEY.flatMap((id) => {
   const l = landmarks.find((m) => m.id === id);
   if (!l) return []; // a draft project's region: not on the journey yet
-  const pitch = projects.find((p) => `/projects/${p.data.slug}/` === l.href)?.data.pitch;
-  return [{ ...l, pitch, position: cropPosition(l.x, l.y) }];
+  const slug = regions.find((r) => r.id === id)?.projectSlug;
+  const pitch = projects.find((p) => p.data.slug === slug)?.data.pitch;
+  const crop = { backgroundPosition: cropPosition(l.x, l.y, height / width), backgroundSize: `${CROP_ZOOM * 100}% auto` };
+  return [{ ...l, pitch, crop }];
 });
-
-/**
- * CSS background-position that centres a landmark in a square crop. With the background CROP_ZOOM times the crop's
- * width, a position of p% shifts it by p% of (crop size - background size); solving "landmark at the crop centre"
- * for p gives the formulas below. Clamped to 0-100 % so a crop never shows past the map edge (the landmark then
- * sits off-centre).
- * @param x landmark x, 0-1 of the map width
- * @param y landmark y, 0-1 of the map height
- */
-function cropPosition(x: number, y: number): string {
-  const clamp = (p: number) => Math.min(100, Math.max(0, p * 100)).toFixed(1);
-  const px = (CROP_ZOOM * x - 0.5) / (CROP_ZOOM - 1);
-  const py = (CROP_ZOOM * aspect * y - 0.5) / (CROP_ZOOM * aspect - 1);
-  return `${clamp(px)}% ${clamp(py)}%`;
-}
 ---
 
 <ol class="journey" aria-label="Journey through the realm">
@@ -46,7 +30,7 @@ function cropPosition(x: number, y: number): string {
     stops.map((s) => (
       <li>
         <a href={s.href}>
-          <span class="crop" style={{ backgroundPosition: s.position }} aria-hidden="true" />
+          <span class="crop" style={s.crop} aria-hidden="true" />
           <span class="text">
             <span class="region">{s.name}</span>
             <span class="title">{s.label}</span>
@@ -58,20 +42,25 @@ function cropPosition(x: number, y: number): string {
   }
 </ol>
 
-<style define:vars={{ cropSize: `${CROP_ZOOM * 100}% auto` }}>
+<style>
   .journey {
     position: relative;
     margin: 1rem 0 0;
     padding: 0;
     list-style: none;
   }
-  /* The path: a dashed line behind the crops, from the first stop to the last. */
-  .journey::before {
+  /* The path: each stop draws the dashes from its crop's centre to the next crop's centre. Crops sit at the top of
+     each stop (align-items below), so a centre is always 2.5rem below its stop's top, and the next one is
+     1.25rem (the gap) + 2.5rem below this stop's bottom. 1.5px centres the 3px line on the 5rem crop. */
+  .journey li {
+    position: relative;
+  }
+  .journey li:not(:last-child)::before {
     content: '';
     position: absolute;
     top: 2.5rem;
-    bottom: 2.5rem;
-    left: 2.5rem;
+    bottom: -3.75rem;
+    left: calc(2.5rem - 1.5px);
     border-left: 3px dashed var(--border);
   }
   .journey li + li {
@@ -81,7 +70,7 @@ function cropPosition(x: number, y: number): string {
     position: relative; /* above the path line */
     display: flex;
     gap: 1rem;
-    align-items: center;
+    align-items: flex-start;
     color: var(--text);
     text-decoration: none;
   }
@@ -92,7 +81,6 @@ function cropPosition(x: number, y: number): string {
     border: 3px solid var(--surface);
     border-radius: 50%;
     background-image: url('/map/preview.webp');
-    background-size: var(--cropSize);
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
   }
   .text {

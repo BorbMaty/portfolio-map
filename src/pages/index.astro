@@ -39,7 +39,7 @@ const cardWidths = [320, 660, 990, 1320];
 
   <section id="map" class="wrap" aria-labelledby="map-heading">
     <h2 id="map-heading">The map</h2>
-    <p class="map-mobile-note">On a phone the realm is a journey: <a href="#projects">follow it</a> below.</p>
+    <p class="map-mobile-note">On small screens the realm is a journey: <a href="#projects">follow it</a> below.</p>
     {/* client:visible: no map JS until the map scrolls into view (never on phones, where it is hidden). */}
     <MapIsland client:visible landmarks={landmarks} width={mapSize.width} height={mapSize.height} />
   </section>

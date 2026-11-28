@@ -4,7 +4,7 @@
  * separate chunk) shows the deep-zoom tiles over the preview, and the landmarks follow every pan and zoom.
  * Clicking a landmark flies the view onto it, then follows the link; the browser cross-fades into the project page
  * (CSS view transitions in global.css).
- * Hidden below 768 px by CSS (so it never becomes visible and never loads); mobile visitors use the quest log.
+ * Hidden below 768 px by CSS (so it never becomes visible and never loads); small screens get the journey path.
  */
 import { useEffect, useRef } from 'preact/hooks';
 import type OpenSeadragon from 'openseadragon';

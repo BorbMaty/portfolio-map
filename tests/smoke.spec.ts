@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { isDraftSource } from '../src/lib/draft.ts';
 import { JOURNEY, regions } from '../src/map/regions.ts';
+import { cropPosition } from '../src/map/crop.ts';
 
 // Minimal frontmatter read: only slug and draft are needed, and both are plain one-line scalars.
 const projectDir = new URL('../src/content/projects/', import.meta.url);
@@ -436,6 +437,15 @@ test('phones: the journey replaces the map and the quest log, in journey order',
   const order = regions.filter((r) => JOURNEY.includes(r.id)).sort((a, b) => JOURNEY.indexOf(a.id) - JOURNEY.indexOf(b.id));
   const expected = order.map((r) => (r.projectSlug ? `/projects/${r.projectSlug}/` : r.href)).filter((h) => stops.includes(h!));
   expect(stops).toEqual(expected);
+});
+
+test('journey crops centre a landmark and clamp at the map edge', () => {
+  // Zoom 3: a landmark at the map centre is centred by 50 %; one in a corner clamps to the edge.
+  expect(cropPosition(0.5, 0.5, 0.64)).toBe('50.0% 50.0%');
+  expect(cropPosition(0, 0, 0.64)).toBe('0.0% 0.0%');
+  expect(cropPosition(1, 1, 0.64)).toBe('100.0% 100.0%');
+  // x 1/3: background offset (C - 3C) * p must put x * 3C = C at C/2, so p = 0.25.
+  expect(cropPosition(1 / 3, 0.5, 0.64).split(' ')[0]).toBe('25.0%');
 });
 
 test('desktop: the quest log grid shows and the journey does not', async ({ page }) => {
