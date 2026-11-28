@@ -8,6 +8,9 @@
  * (phase "Later"); its spot on the western islet is set by hand.
  */
 
+/** Order of the mobile journey path (JourneyPath.astro): arrive by sea, cross the plain, climb to the peak. */
+export const JOURNEY = ['harbor', 'harvest-fields', 'capital', 'village', 'homestead', 'watchtower', 'observatory'];
+
 export interface Region {
   id: string;
   name: string;

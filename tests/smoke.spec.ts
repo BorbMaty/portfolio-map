@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { isDraftSource } from '../src/lib/draft.ts';
+import { JOURNEY, regions } from '../src/map/regions.ts';
 
 // Minimal frontmatter read: only slug and draft are needed, and both are plain one-line scalars.
 const projectDir = new URL('../src/content/projects/', import.meta.url);
@@ -419,4 +420,26 @@ test('reduced motion: Enter on a landmark is a plain link, no flight', async ({ 
   await tabTo(page, '.map-landmarks a[href^="/projects/"]');
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => (window as unknown as { flew: boolean }).flew)).toBe(false);
+});
+
+// Phase 2.6: phones get the journey path instead of the map and the quest-log grid.
+test('phones: the journey replaces the map and the quest log, in journey order', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('.journey')).toBeVisible();
+  await expect(page.locator('.quests')).toBeHidden();
+  await expect(page.locator('.map-frame')).toBeHidden();
+  // Every map landmark is a stop, in JOURNEY order (drafts and link-less regions skipped on both).
+  const mapLinks = await page.locator('.map-landmarks a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  const stops = await page.locator('.journey a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  expect([...stops].sort()).toEqual([...mapLinks].sort());
+  const order = regions.filter((r) => JOURNEY.includes(r.id)).sort((a, b) => JOURNEY.indexOf(a.id) - JOURNEY.indexOf(b.id));
+  const expected = order.map((r) => (r.projectSlug ? `/projects/${r.projectSlug}/` : r.href)).filter((h) => stops.includes(h!));
+  expect(stops).toEqual(expected);
+});
+
+test('desktop: the quest log grid shows and the journey does not', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.quests')).toBeVisible();
+  await expect(page.locator('.journey')).toBeHidden();
 });

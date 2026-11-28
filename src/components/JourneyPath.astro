@@ -1,0 +1,122 @@
+---
+/**
+ * Mobile journey path (< 768 px, where the pan/zoom map is hidden): the realm's landmarks as a vertical journey,
+ * arriving by sea and climbing to the peak (JOURNEY in regions.ts). Each stop is a link card with a round crop of
+ * the map around its landmark. The crops all reuse /map/preview.webp, zoomed and positioned with CSS: one small
+ * image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
+ */
+import { getProjects } from '../lib/content';
+import { getLandmarks } from '../map/landmarks';
+import { readMapImageSize } from '../map/mapImage';
+import { JOURNEY } from '../map/regions';
+
+/** How far the crops zoom into the map: each round crop shows 1/CROP_ZOOM of the map width. */
+const CROP_ZOOM = 3;
+
+const projects = await getProjects();
+const landmarks = await getLandmarks();
+const { width, height } = readMapImageSize();
+const aspect = height / width;
+
+const stops = JOURNEY.flatMap((id) => {
+  const l = landmarks.find((m) => m.id === id);
+  if (!l) return []; // a draft project's region: not on the journey yet
+  const pitch = projects.find((p) => `/projects/${p.data.slug}/` === l.href)?.data.pitch;
+  return [{ ...l, pitch, position: cropPosition(l.x, l.y) }];
+});
+
+/**
+ * CSS background-position that centres a landmark in a square crop. With the background CROP_ZOOM times the crop's
+ * width, a position of p% shifts it by p% of (crop size - background size); solving "landmark at the crop centre"
+ * for p gives the formulas below. Clamped to 0-100 % so a crop never shows past the map edge (the landmark then
+ * sits off-centre).
+ * @param x landmark x, 0-1 of the map width
+ * @param y landmark y, 0-1 of the map height
+ */
+function cropPosition(x: number, y: number): string {
+  const clamp = (p: number) => Math.min(100, Math.max(0, p * 100)).toFixed(1);
+  const px = (CROP_ZOOM * x - 0.5) / (CROP_ZOOM - 1);
+  const py = (CROP_ZOOM * aspect * y - 0.5) / (CROP_ZOOM * aspect - 1);
+  return `${clamp(px)}% ${clamp(py)}%`;
+}
+---
+
+<ol class="journey" aria-label="Journey through the realm">
+  {
+    stops.map((s) => (
+      <li>
+        <a href={s.href}>
+          <span class="crop" style={{ backgroundPosition: s.position }} aria-hidden="true" />
+          <span class="text">
+            <span class="region">{s.name}</span>
+            <span class="title">{s.label}</span>
+            {s.pitch && <span class="pitch">{s.pitch}</span>}
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>
+
+<style define:vars={{ cropSize: `${CROP_ZOOM * 100}% auto` }}>
+  .journey {
+    position: relative;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The path: a dashed line behind the crops, from the first stop to the last. */
+  .journey::before {
+    content: '';
+    position: absolute;
+    top: 2.5rem;
+    bottom: 2.5rem;
+    left: 2.5rem;
+    border-left: 3px dashed var(--border);
+  }
+  .journey li + li {
+    margin-top: 1.25rem;
+  }
+  .journey a {
+    position: relative; /* above the path line */
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .crop {
+    flex: none;
+    width: 5rem;
+    aspect-ratio: 1;
+    border: 3px solid var(--surface);
+    border-radius: 50%;
+    background-image: url('/map/preview.webp');
+    background-size: var(--cropSize);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  .text {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .journey a:hover .text {
+    border-color: var(--accent);
+  }
+  .region {
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .title {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .pitch {
+    font-size: 0.9rem;
+  }
+</style>
