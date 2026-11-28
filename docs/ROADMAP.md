@@ -62,7 +62,8 @@ Status: `[x]` done · `[ ]` open.
   f / r blocked), zoom buttons answer Enter and Space, and a focused landmark never turns inert.
 - [x] **2.6 Mobile journey path** (PR #30, #31) — vertical path layout below 768 px.
   *Gate:* works on a real phone (checked by Mara 2026-11-29). #31 fixed the web-font layout shift the journey
-  exposed (Lighthouse 0.85 -> 1.0): pinned local fonts with metric-matched fallbacks and Latin preloads.
+  exposed (Lighthouse performance 0.85 → 1.0, CLS 0.29 → 0; CI run 46202332628): pinned local fonts with
+  metric-matched fallbacks and Latin preloads.
   **Phase 2 done (2026-11-29).**
 
 ## Phase 3 — polish and launch
