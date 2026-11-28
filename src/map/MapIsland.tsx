@@ -71,15 +71,18 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       // rotate (r) keys would turn the terrain under the landmark labels, so they are switched off.
       v.canvas.setAttribute('aria-label', 'Map: drag or use the arrow keys to pan');
       v.addHandler('canvas-key', (e) => {
-        const key = (e.originalEvent as KeyboardEvent).code;
-        if (key === 'KeyF' || key === 'KeyR') e.preventDefaultAction = true;
+        // `key` is the typed letter (OpenSeadragon acts on that), so this holds on any keyboard layout; R also covers
+        // Shift+R.
+        const key = (e.originalEvent as KeyboardEvent).key.toLowerCase();
+        if (key === 'f' || key === 'r') e.preventDefaultAction = true;
       });
 
       // Landmarks stay in their own list (accessible, owned by Preact); on every frame drawn, each marker moves
       // to the screen pixel of its map point.
       const items = Array.from(list.current?.querySelectorAll<HTMLLIElement>('li') ?? []);
-      // Landmarks outside the visible frame become inert: no invisible tab stops. The focused one never does, or
-      // zooming with the keyboard would drop the user's focus back to the top of the page.
+      // Landmarks outside the visible frame become inert: no invisible tab stops. The focused one never does (a pinch
+      // or mouse zoom while it has focus would otherwise take the focus away); once focus leaves it, it is
+      // re-checked at once (focusout below) instead of waiting for the next view change.
       const place = () => {
         const w = v.container.clientWidth;
         const h = v.container.clientHeight;
@@ -92,6 +95,8 @@ export default function MapIsland({ landmarks, width, height }: Props) {
         });
       };
       v.addHandler('update-viewport', place);
+      // After focusout, document.activeElement is only updated a moment later: check on the next frame.
+      list.current?.addEventListener('focusout', () => requestAnimationFrame(place));
       v.addHandler('open', () => {
         frame.current?.classList.add('is-live');
         // Keep the preview underneath until the first full view is drawn, so there is no blank flash.
