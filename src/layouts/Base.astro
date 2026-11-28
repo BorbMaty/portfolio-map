@@ -8,11 +8,9 @@
  *   image       — optional local image for og:image (exported as 1200 px JPEG, the most widely supported format)
  *   noindex     — for pages that are not real content (404): no canonical/og:url, robots noindex
  */
-import '@fontsource/cinzel/600.css';
-import '@fontsource-variable/inter';
 import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
-import { getImage } from 'astro:assets';
+import { Font, fontData, getImage } from 'astro:assets';
 import { getCv } from '../lib/content';
 
 interface Props {
@@ -28,12 +26,24 @@ const fullTitle = title === cv.name ? title : `${title} · ${cv.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = image ? await getImage({ src: image, width: 1200, format: 'jpeg' }) : undefined;
 const ogUrl = og ? new URL(og.src, Astro.site) : undefined;
+// The first variant of each font is its Latin file (astro.config.mjs lists latin before latin-ext).
+const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
+  const url = fontData[v]?.[0]?.src[0]?.url;
+  if (!url) throw new Error(`no font file for ${v}: check the fonts in astro.config.mjs`);
+  return url;
+});
 ---
 
 <!doctype html>
 <html lang="en" data-theme="day">
   <head>
     <meta charset="utf-8" />
+    {/* Fonts (astro.config.mjs). The Latin files are preloaded so they usually arrive before the first paint: the
+        metric-matched fallbacks need Arial / Times New Roman, which Linux and many phones lack, so a late swap can
+        still shift the layout there. <Font preload> would also fetch latin-ext, which most pages never use. */}
+    <Font cssVariable="--font-body" />
+    <Font cssVariable="--font-display" />
+    {latinFontUrls.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
