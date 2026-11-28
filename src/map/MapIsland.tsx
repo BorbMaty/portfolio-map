@@ -78,7 +78,8 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       // Landmarks stay in their own list (accessible, owned by Preact); on every frame drawn, each marker moves
       // to the screen pixel of its map point.
       const items = Array.from(list.current?.querySelectorAll<HTMLLIElement>('li') ?? []);
-      // Landmarks outside the visible frame become inert: no invisible tab stops.
+      // Landmarks outside the visible frame become inert: no invisible tab stops. The focused one never does, or
+      // zooming with the keyboard would drop the user's focus back to the top of the page.
       const place = () => {
         const w = v.container.clientWidth;
         const h = v.container.clientHeight;
@@ -87,7 +88,7 @@ export default function MapIsland({ landmarks, width, height }: Props) {
           const px = v.viewport.pixelFromPoint(point, true);
           li.style.left = `${px.x}px`;
           li.style.top = `${px.y}px`;
-          li.inert = px.x < 0 || px.y < 0 || px.x > w || px.y > h;
+          li.inert = !li.contains(document.activeElement) && (px.x < 0 || px.y < 0 || px.x > w || px.y > h);
         });
       };
       v.addHandler('update-viewport', place);

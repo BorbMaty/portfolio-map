@@ -57,8 +57,9 @@ Status: `[x]` done · `[ ]` open.
   CSS cross-document view transition (no flash, no JS). No GSAP: OpenSeadragon animates the viewport.
   Changed 2026-11-28: project pages show only the project, no map (the map-plus-panel layout of #27 was dropped).
   *Gate:* every project URL shows its project; a landmark click flies, then opens it (both tested).
-- [ ] **2.5 Keyboard + motion** — Tab between landmarks, Enter opens; reduced motion disables
-  animation. *Gate:* keyboard-only test passes.
+- [x] **2.5 Keyboard + motion** (PR #29) — Tab between landmarks, Enter opens; reduced motion disables
+  animation. *Gate:* keyboard-only test passes. The map canvas is a named tab stop (arrows pan, = / - zoom, 0 resets;
+  f / r blocked), zoom buttons answer Enter and Space, and a focused landmark never turns inert.
 - [ ] **2.6 Mobile journey path** — vertical path layout below 768 px.
   *Gate:* works on a real phone. **Phase 2 done.**
 
