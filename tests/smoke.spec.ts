@@ -453,3 +453,15 @@ test('desktop: the quest log grid shows and the journey does not', async ({ page
   await expect(page.locator('.quests')).toBeVisible();
   await expect(page.locator('.journey')).toBeHidden();
 });
+
+test('only the two Latin font files are preloaded, and they exist', async ({ page, request }) => {
+  // Preloading latin-ext too would cost ~90 KB on pages that never show those letters.
+  await page.goto('/');
+  const hrefs = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!));
+  expect(hrefs).toHaveLength(2);
+  for (const href of hrefs) {
+    const res = await request.get(href);
+    expect(res.status()).toBe(200);
+    expect((await res.body()).length).toBeLessThan(60 * 1024); // Latin files are 15-48 KB; latin-ext Inter is 85 KB
+  }
+});
