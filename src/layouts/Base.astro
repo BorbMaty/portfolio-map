@@ -32,9 +32,10 @@ const ogUrl = og ? new URL(og.src, Astro.site) : undefined;
 <html lang="en" data-theme="day">
   <head>
     <meta charset="utf-8" />
-    {/* Fonts (astro.config.mjs): preload only the Latin files, which every page uses above the fold. */}
-    <Font cssVariable="--font-body" preload={[{ subset: 'latin' }]} />
-    <Font cssVariable="--font-display" preload={[{ subset: 'latin' }]} />
+    {/* Fonts (astro.config.mjs). No preload: the metric-matched fallbacks keep the layout still while they load,
+        and preloading would also fetch the latin-ext files most pages never need. */}
+    <Font cssVariable="--font-body" />
+    <Font cssVariable="--font-display" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
