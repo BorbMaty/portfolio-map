@@ -13,7 +13,7 @@ interface Props {
   project: CollectionEntry<'projects'>;
 }
 const { project } = Astro.props;
-const { title, pitch, hero } = project.data;
+const { title, pitch, hero, regionId } = project.data;
 const ogImage = hero.kind === 'image' ? hero.src : hero.poster;
 ---
 
@@ -21,4 +21,12 @@ const ogImage = hero.kind === 'image' ? hero.src : hero.poster;
   <ProjectPanel project={project}>
     <slot />
   </ProjectPanel>
+  {/* Fog of war: remember this region as visited for the session, so the map clears its mist (MapIsland). Session
+  only (decided 2026-11-30): nothing persists past the tab, so no consent or notice is needed. Key: VISITED_KEY. */}
+  <script is:inline define:vars={{ regionId }}>
+    try {
+      const visited = JSON.parse(sessionStorage.getItem('visited-regions') ?? '[]');
+      if (!visited.includes(regionId)) sessionStorage.setItem('visited-regions', JSON.stringify([...visited, regionId]));
+    } catch (e) {}
+  </script>
 </Base>

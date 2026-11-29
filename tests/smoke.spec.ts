@@ -515,3 +515,42 @@ test('only the two Latin font files are preloaded, and they exist', async ({ pag
     expect((await res.body()).length).toBeLessThan(60 * 1024); // Latin files are 15-48 KB; latin-ext Inter is 85 KB
   }
 });
+
+// Phase 3.2: fog of war. Expected fog comes from the content: each published project's region is under mist, each
+// draft's region under dense fog, plus the Keep (no project yet); the Capital and the Harbor are never fogged.
+const regionOf = (f: string) =>
+  readFileSync(new URL(f, projectDir), 'utf8').match(/^regionId:\s*(\S+)/m)?.[1] as string;
+const mdx = readdirSync(projectDir).filter((f) => f.endsWith('.mdx'));
+const mistRegions = mdx.filter((f) => !isDraftSource(readFileSync(new URL(f, projectDir), 'utf8'))).map(regionOf);
+const denseRegions = [...mdx.filter((f) => isDraftSource(readFileSync(new URL(f, projectDir), 'utf8'))).map(regionOf), 'keep'];
+
+test('fog: drafts and the Keep are under dense fog, published landmarks under mist, also without JS', async ({ request }) => {
+  const html = await (await request.get('/')).text(); // the server-rendered map, before any JS
+  const fogged = (cls: string) => [...html.matchAll(new RegExp(`class="${cls}" data-region="([a-z-]+)"`, 'g'))].map((m) => m[1]);
+  expect(fogged('dense').sort()).toEqual([...denseRegions].sort());
+  expect(fogged('mist').sort()).toEqual([...mistRegions].sort());
+  expect(html).not.toMatch(/data-region="(capital|harbor)"/);
+});
+
+test('fog: visiting a project clears its mist for the session, and the fog follows the zoom', async ({ page }) => {
+  await page.goto(`/projects/${published[0]}/`);
+  await openLiveMap(page);
+  const visitedRegion = regions.find((r) => r.projectSlug === published[0])!.id;
+  await expect(page.locator(`.map-fog [data-region="${visitedRegion}"]`)).toHaveClass(/cleared/);
+  // The others keep their mist.
+  for (const id of mistRegions.filter((r) => r !== visitedRegion)) {
+    await expect(page.locator(`.map-fog [data-region="${id}"]`)).not.toHaveClass(/cleared/);
+  }
+  // The fog is an OpenSeadragon overlay: zooming in makes a patch larger on screen.
+  const patch = page.locator(`.map-fog [data-region="${denseRegions[0]}"]`);
+  const before = (await patch.boundingBox())!.width;
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => (await patch.boundingBox())!.width).toBeGreaterThan(before * 1.3);
+});
+
+test('fog: clicks pass through, and reduced motion turns off the clearing fade', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openLiveMap(page);
+  await expect(page.locator('.map-fog')).toHaveCSS('pointer-events', 'none');
+  await expect(page.locator('.map-fog .mist').first()).toHaveCSS('transition-duration', '0s');
+});

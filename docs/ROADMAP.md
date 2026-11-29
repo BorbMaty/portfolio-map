@@ -97,7 +97,12 @@ Status: `[x]` done · `[ ]` open.
     at opacity 0 loads no tiles, so each visitor downloads one theme (tested both ways).
     **Phase 3.1 done (2026-11-29).** Open for Mara's review: all of 3.1a-3 and 3.1b-c were built without draft
     stops, at her request.
-- [ ] **3.2** Fog of war.
+- [x] **3.2** Fog of war (PR #39). Dense fog over the map edges, the draft projects' regions (Observatory,
+  Harvest Fields) and the Keep; a mist over each published landmark that clears once its project page has been
+  visited. Decided 2026-11-30: visits are kept in `sessionStorage` only (gone when the tab closes: no consent or
+  notice needed). The fog is HTML (so the preview and the no-JS map have it), handed to OpenSeadragon as an overlay;
+  its texture is `public/fog.webp` (13.7 KB, `terrain/make_fog.py`). Publishing a draft clears its fog, no re-render.
+  Landing page is now 275 of its 300 KB budget.
 - [ ] **3.3** Per-project and landing/CV OG images, sitemap, SEO.
 - [ ] **3.4** Domain, final Lighthouse and content check → **launch**.
 

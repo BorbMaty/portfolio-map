@@ -17,6 +17,52 @@
 :root:not([data-theme='night']) .map-frame img.night {
   display: none;
 }
+/* Fog of war (MapIsland): the fog takes its colour from the theme and its cloud pattern from /fog.webp (alpha),
+   intersected with a soft round falloff per patch. Before the viewer runs it covers the preview (inset 0); after,
+   OpenSeadragon positions it as an overlay over the whole image, so the percentages keep matching the map. */
+[data-theme='day'],
+:root {
+  --fog: 238 232 218; /* parchment mist */
+}
+[data-theme='night'] {
+  --fog: 96 108 128; /* moonlit haze: lighter than the night map, or it would hide nothing */
+}
+.map-fog {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* clicks and drags reach the map and the landmark links */
+}
+.map-fog > div {
+  position: absolute;
+  background: rgb(var(--fog));
+  mask-image: url('/fog.webp'), radial-gradient(closest-side, black 35%, transparent 100%);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+  transition: opacity 0.8s ease-out;
+}
+.map-fog .dense {
+  opacity: 0.95;
+}
+.map-fog .core {
+  mask-image: radial-gradient(closest-side, black 45%, transparent 80%);
+}
+.map-fog .mist {
+  opacity: 0.7;
+}
+.map-fog .cleared {
+  opacity: 0;
+}
+/* Unexplored edges: thick at the frame, gone well before the landmarks. */
+.map-fog .edge {
+  inset: 0;
+  mask-image: url('/fog.webp'), radial-gradient(farthest-side, transparent 82%, black 100%);
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-fog > div {
+    transition: none;
+  }
+}
 /* The viewer and the landmark layer cover the preview exactly. */
 .map-viewer,
 .map-landmarks {
