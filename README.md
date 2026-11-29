@@ -47,6 +47,7 @@ blender -b -P terrain/scene.py -- --only capital --span 3   # close-up draft of 
 blender -b -P terrain/scene.py -- --size 8192 --grid 1600 --out render.png            # tile source (day), ~30 s
 blender -b -P terrain/scene.py -- --size 8192 --grid 1600 --night --out night.png     # night theme
 pnpm tiles                                         # render.png -> public/map/, night.png -> public/map-night/ (DZI + WebP)
+uv run --project terrain terrain/make_fog.py       # public/fog.webp, the fog-of-war texture (committed)
 cd terrain && uv run pytest                        # tests: generator, framing, tiling
 ```
 

@@ -9,6 +9,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type OpenSeadragon from 'openseadragon';
 import './map.css';
+import { VISITED_KEY } from './regions';
 
 export interface Landmark {
   id: string;
@@ -23,8 +24,30 @@ export interface Landmark {
   zoom: number;
 }
 
+/** A fog-of-war patch over a region (landmarks.ts getFog). */
+export interface FogPatch {
+  /** Region id (regions.ts). */
+  id: string;
+  /** Normalised 0–1 position of the region's centre on the map image. */
+  x: number;
+  y: number;
+  /** dense: nothing to see yet (drafts); mist: a published landmark not visited in this session. */
+  density: 'dense' | 'mist';
+}
+
+/**
+ * Fog patch radius as a fraction of the map width. A dense patch hides a whole site: the Harvest Fields patchwork
+ * reaches 3.2 km (0.05, 67 % of 0.075), where core and clouds together cover at least ~78 % (map.css), and solid
+ * further in.
+ */
+const FOG_RADIUS = { dense: 0.075, mist: 0.04 };
+/** A dense patch's clouds spread this much wider than its solid core, so the bank frays out instead of ending in a disc. */
+const DENSE_CLOUD_SPREAD = 1.6;
+
+
 interface Props {
   landmarks: Landmark[];
+  fog: FogPatch[];
   /** Full render size in px (from terrain.dzi); sets the frame's aspect ratio so landmarks land on the right pixels. */
   width: number;
   height: number;
@@ -39,8 +62,9 @@ const FLIGHT_TIMEOUT_MS = 1600;
 /** True when the visitor asked the OS for less motion: no flights, no animated zoom. */
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function MapIsland({ landmarks, width, height }: Props) {
+export default function MapIsland({ landmarks, fog, width, height }: Props) {
   const frame = useRef<HTMLDivElement>(null);
+  const fogEl = useRef<HTMLDivElement>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const viewer = useRef<OpenSeadragon.Viewer | null>(null);
@@ -49,6 +73,17 @@ export default function MapIsland({ landmarks, width, height }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    // Visited regions lose their mist (fading out, unless reduced motion). sessionStorage can throw (privacy mode).
+    // Anything but a list (a future format, an extension) counts as no visits: it must never stop the map.
+    let visited: unknown[] = [];
+    try {
+      const stored: unknown = JSON.parse(sessionStorage.getItem(VISITED_KEY) ?? '[]');
+      if (Array.isArray(stored)) visited = stored;
+    } catch {}
+    // Only mist clears: a dense patch (a draft) stays until the project is published.
+    fogEl.current?.querySelectorAll<HTMLElement>('.mist[data-region]').forEach((patch) => {
+      if (visited.includes(patch.dataset.region ?? '')) patch.classList.add('cleared');
+    });
     let themeWatch: MutationObserver | undefined;
     // Dynamic import: OpenSeadragon (~87 KB gzipped) is its own chunk, fetched only once the map is visible.
     import('openseadragon').then(({ default: OSD }) => {
@@ -118,6 +153,10 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       };
       v.addHandler('open', () => {
         frame.current?.classList.add('is-live');
+        // The fog moves into OpenSeadragon as an overlay over the whole image (viewport units: the image is 1 wide),
+        // so it pans and zooms with the terrain. Only on open: before it, the viewport has placeholder 1x1 bounds and
+        // would draw the fog shrunk over the preview.
+        if (fogEl.current) v.addOverlay({ element: fogEl.current, location: new OSD.Rect(0, 0, 1, height / width) });
         sync(); // before the first draw, so a night visitor never fetches day tiles
         v.addTiledImage({ tileSource: '/map-night/terrain.dzi', opacity: 0, success: sync });
       });
@@ -183,6 +222,29 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       <img class="day" src="/map/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
       <img class="night" src="/map-night/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
       <div class="map-viewer" ref={viewerEl} />
+      {/* Fog of war: rendered on the server (so the preview and the no-JS map have it too), then handed to the viewer
+      as an overlay. Decorative: hidden from assistive tech, and clicks pass through to the map and the labels.
+      OpenSeadragon moves this element out of the frame: fine while MapIsland never re-renders (no state); with state,
+      Preact would move it back, so it would then need its own ref-managed container. */}
+      <div class="map-fog" ref={fogEl} aria-hidden="true">
+        <div class="edge" />
+        {fog.map((f) => {
+          // A circle on the ground of radius r (map widths): its height is a larger share of the wider-than-tall image.
+          const box = (r: number) => ({
+            left: `${(f.x - r) * 100}%`,
+            top: `${(f.y - (r * width) / height) * 100}%`,
+            width: `${2 * r * 100}%`,
+            height: `${((2 * r * width) / height) * 100}%`,
+          });
+          const r = FOG_RADIUS[f.density];
+          if (f.density === 'mist') return <div key={f.id} class="mist" data-region={f.id} style={box(r)} />;
+          // Dense: a solid core (the cloud texture alone has thin rifts that show the site below) under a wider cloud.
+          return [
+            <div key={`${f.id}-core`} class="core" style={box(r)} />,
+            <div key={f.id} class="dense" data-region={f.id} style={box(r * DENSE_CLOUD_SPREAD)} />,
+          ];
+        })}
+      </div>
       <ul class="map-landmarks" ref={list}>
         {landmarks.map((l) => (
           <li key={l.id} style={{ left: `${l.x * 100}%`, top: `${l.y * 100}%` }}>

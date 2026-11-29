@@ -5,13 +5,14 @@ import { cvPdfName, getCv, getProjects, isEmail, isUrl } from '../lib/content';
 
 import JourneyPath from '../components/JourneyPath.astro';
 import MapIsland from '../map/MapIsland';
-import { getLandmarks } from '../map/landmarks';
+import { getFog, getLandmarks } from '../map/landmarks';
 import { readMapImageSize } from '../map/mapImage';
 
 const cv = await getCv();
 const projects = await getProjects();
 const mapSize = readMapImageSize();
 const landmarks = await getLandmarks();
+const fog = await getFog();
 
 // Quest-log image slot widths; `sizes` must be at least the rendered width, or the browser picks a source that is too
 // small and upscales it (blurry). The grid (16rem min columns, page max 68rem = 1088 px) has 3 columns from 840 px:
@@ -41,7 +42,7 @@ const cardWidths = [320, 660, 990, 1320];
     <h2 id="map-heading">The map</h2>
     <p class="map-mobile-note">On small screens the realm is a journey: <a href="#projects">follow it</a> below.</p>
     {/* client:visible: no map JS until the map scrolls into view (never on phones, where it is hidden). */}
-    <MapIsland client:visible landmarks={landmarks} width={mapSize.width} height={mapSize.height} />
+    <MapIsland client:visible landmarks={landmarks} fog={fog} width={mapSize.width} height={mapSize.height} />
   </section>
 
   <section id="projects" class="wrap" aria-labelledby="quest-log">

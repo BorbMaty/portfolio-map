@@ -13,7 +13,9 @@ interface Props {
   project: CollectionEntry<'projects'>;
 }
 const { project } = Astro.props;
-const { title, pitch, hero } = project.data;
+import { VISITED_KEY } from '../map/regions';
+
+const { title, pitch, hero, regionId } = project.data;
 const ogImage = hero.kind === 'image' ? hero.src : hero.poster;
 ---
 
@@ -21,4 +23,14 @@ const ogImage = hero.kind === 'image' ? hero.src : hero.poster;
   <ProjectPanel project={project}>
     <slot />
   </ProjectPanel>
+  {/* Fog of war: remember this region as visited for the session, so the map clears its mist (MapIsland). Session
+  only (decided 2026-11-30): nothing persists past the tab, so no consent or notice is needed. A stored value that is
+  not a list is replaced, so visits keep being recorded. */}
+  <script define:vars={{ regionId, key: VISITED_KEY }}>
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+      const visited = Array.isArray(stored) ? stored : [];
+      if (!visited.includes(regionId)) sessionStorage.setItem(key, JSON.stringify([...visited, regionId]));
+    } catch (e) {}
+  </script>
 </Base>
