@@ -72,9 +72,12 @@ Status: `[x]` done · `[ ]` open.
   - [ ] **3.1a Landmarks**, modelled by script in Blender (`terrain/landmarks.py`, layouts in `terrain/sites.py`)
     at the generated spots, ~20x diorama scale (decided 2026-11-29: a real-size barn would be 2x3 px). Each
     landmark symbolises its project; one draft render per landmark, approved by Mara.
-    - [ ] 3.1a-1 Homestead (TractorVR farmyard FBXs at a pinned commit, incl. the Székely gate; ploughed field) +
+    - [x] 3.1a-1 (PR #33) Homestead (TractorVR farmyard FBXs at a pinned commit, incl. the Székely gate; ploughed field) +
       Watchtower (fortified-church-style tower, 3 lit lanterns = 3 cameras, beacons toward the Capital).
       Flat pads under the sites in `gen_island.py` (the centre elevation, so the pins don't move).
+      Drafts approved by Mara 2026-11-29. Changed in the drafts: the Watchtower got a timber gallery and a red
+      pyramid roof (the plain stone tower was lost on the ridge at the fly-to zoom); the 9 pennants and the
+      trailer were dropped (1-5 px on the map).
     - [ ] 3.1a-2 Observatory + Capital.
     - [ ] 3.1a-3 Harbor + Village + Harvest Fields (crop strips in the terrain material, no model).
     Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
