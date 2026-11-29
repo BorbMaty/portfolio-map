@@ -10,23 +10,28 @@ import { Font } from 'astro:assets';
 import { getCv } from '../../lib/content';
 import { getFog } from '../../map/landmarks';
 import { readMapImageSize } from '../../map/mapImage';
+import { DENSE_CLOUD_SPREAD, FOG_RADIUS } from '../../map/regions';
 
 export const getStaticPaths = (() => [{ params: { card: 'home' } }, { params: { card: 'cv' } }]) satisfies GetStaticPaths;
 
 const { card } = Astro.params;
 const cv = await getCv();
-const host = new URL(Astro.site ?? 'http://localhost').host;
+const host = Astro.site?.host;
 
 // The map's dense fog (drafts, the Keep) goes on the card too, so a shared link never shows what the site hides.
-// Same geometry as MapIsland's (FOG_RADIUS dense 0.075 x DENSE_CLOUD_SPREAD 1.6), in the card's map box below.
-const MAP = { left: 280, width: 960 }; // px: the background map (right -40px, 960px wide)
+// One map box places both the background map (the body's style below) and the fog patches, with the map's own fog
+// geometry, so the two cannot drift apart.
+const CARD = { width: 1200, height: 630 };
+const MAP = { width: 960, overhang: 40 }; // px: the map's width, and how far it runs past the card's right edge
 const { width, height } = readMapImageSize();
+const mapLeft = CARD.width + MAP.overhang - MAP.width;
 const mapHeight = (MAP.width * height) / width;
-const mapTop = (630 - mapHeight) / 2;
-const fogR = 0.075 * 1.6 * MAP.width; // px
+const mapTop = (CARD.height - mapHeight) / 2; // vertically centred
+const fogR = FOG_RADIUS.dense * DENSE_CLOUD_SPREAD * MAP.width; // px
+const mapStyle = `--map-pos: ${mapLeft}px ${mapTop}px; --map-size: ${MAP.width}px auto`;
 const fog = (await getFog())
   .filter((f) => f.density === 'dense')
-  .map((f) => ({ x: MAP.left + f.x * MAP.width, y: mapTop + f.y * mapHeight }));
+  .map((f) => ({ x: mapLeft + f.x * MAP.width, y: mapTop + f.y * mapHeight }));
 ---
 
 <!doctype html>
@@ -38,7 +43,7 @@ const fog = (await getFog())
     <Font cssVariable="--font-display" />
     <title>{cv.name}</title>
   </head>
-  <body>
+  <body style={mapStyle}>
     {fog.map((f) => <div class="fog" style={{ left: `${f.x - fogR}px`, top: `${f.y - fogR}px`, width: `${2 * fogR}px`, height: `${2 * fogR}px` }} />)}
     <div class="card">
       {card === 'cv' && <p class="kicker">Curriculum Vitae</p>}
@@ -61,7 +66,7 @@ const fog = (await getFog())
   :global(body) {
     background:
       linear-gradient(90deg, #f6f0e1 0%, #f6f0e1 42%, rgb(246 240 225 / 0.8) 52%, rgb(246 240 225 / 0) 66%),
-      url('/map/preview.webp') right -40px center / 960px auto no-repeat, /* MAP in the frontmatter */
+      url('/map/preview.webp') var(--map-pos) / var(--map-size) no-repeat, /* the frontmatter's map box */
       #dfe7ea; /* sea-blue behind the map's top and bottom edges */
     color: #2b2118;
     font-family: var(--font-body);

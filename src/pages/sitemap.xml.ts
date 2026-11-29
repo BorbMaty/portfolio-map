@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import { getProjects } from '../lib/content';
 
 /** The site's pages, as paths (with the trailing slash the site's URLs use). */
-export async function sitemapPaths(): Promise<string[]> {
+async function sitemapPaths(): Promise<string[]> {
   const projects = await getProjects();
   return ['/', '/about/', '/cv/', ...projects.map((p) => `/projects/${p.data.slug}/`)];
 }
@@ -20,5 +20,6 @@ export const GET: APIRoute = async ({ site }) => {
 ${urls.join('\n')}
 </urlset>
 `;
+  // The header only applies in `astro dev`: the built file is served by its extension (Cloudflare: application/xml).
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
 };

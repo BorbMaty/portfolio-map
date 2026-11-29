@@ -7,12 +7,14 @@
  */
 import { preview } from 'astro';
 import { chromium } from '@playwright/test';
-import { rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = new URL('../dist/og/', import.meta.url);
-const CARDS = ['home', 'cv']; // must match getStaticPaths in src/pages/og/[card].astro
+// The cards are whatever src/pages/og/[card].astro built (dist/og/<card>/), so a new card can't be left without its image.
+const CARDS = (await readdir(dist, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+if (CARDS.length === 0) throw new Error('no card pages in dist/og/: run `astro build` first');
 // The size link previews use (1.91:1): LinkedIn, Slack, X and WhatsApp all crop or scale from it.
 const SIZE = { width: 1200, height: 630 };
 
@@ -22,11 +24,18 @@ let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: SIZE });
+  // A missing map image or font would still screenshot (an empty card), so any failed request fails the build.
+  const failed: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => failed.push(`failed ${r.url()}`));
   for (const card of CARDS) {
     const response = await page.goto(`http://localhost:${server.port}/og/${card}/`, { waitUntil: 'networkidle' });
     if (!response?.ok()) throw new Error(`/og/${card}/ returned HTTP ${response?.status()}`);
     // Web fonts must be ready, or the card falls back to system fonts.
     await page.evaluate(() => document.fonts.ready);
+    if (failed.length) throw new Error(`/og/${card}/ could not load: ${failed.join(', ')}`);
     const path = fileURLToPath(new URL(`${card}.jpg`, dist));
     await page.screenshot({ path, type: 'jpeg', quality: 85 });
     console.log(`og card written: ${path}`);

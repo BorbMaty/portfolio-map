@@ -609,8 +609,14 @@ for (const [path, card] of [['/', 'home'], ['/cv/', 'cv']] as const) {
 test('sitemap.xml lists exactly the real pages, and robots.txt points to it', async ({ request }) => {
   const xml = await (await request.get('/sitemap.xml')).text();
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const pages = ['/', '/about/', '/cv/', ...published.map((s) => `/projects/${s}/`)];
-  expect(locs.sort()).toEqual(pages.map((p) => new URL(p, site).href).sort()); // no drafts, no 404, no cards
+  // Every page the build made (dist/**/index.html; the 404 page is dist/404.html, the cards are removed): a page
+  // missing from the sitemap fails, as does a draft, the 404 or a card in it.
+  const dist = new URL('../dist/', import.meta.url);
+  const pages = readdirSync(dist, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.replaceAll('\\', '/').endsWith('index.html'))
+    .map((f) => `/${f.replaceAll('\\', '/').replace(/index\.html$/, '')}`);
+  expect(pages.length).toBeGreaterThan(3);
+  expect(locs.sort()).toEqual(pages.map((p) => new URL(p, site).href).sort());
   for (const p of pages) expect((await request.get(p)).status()).toBe(200);
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain(`Sitemap: ${new URL('/sitemap.xml', site).href}`);
