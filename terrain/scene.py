@@ -98,7 +98,7 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
     There is no separate water surface: the sea floor is smooth (gen_island.py), so colouring
     everything below sea level as water reads as calm sea, and the river channel fills too.
     Land heights are normalised 0-1 from sea level to the top; slope comes from the surface
-    normal's Z component (1 = flat, 0 = vertical). Final textures come in phase 3.1.
+    normal's Z component (1 = flat, 0 = vertical). Roads come from roads.png. Final textures come in phase 3.1b.
 
     Args:
         relief_km: displaced height range in km (top of the terrain).
@@ -169,11 +169,26 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
     links.new(rock_on_land.outputs[0], rocky.inputs["Factor"])
     links.new(band.outputs["Color"], rocky.inputs["A"])
 
+    # Roads (gen_island.py roads.png, same UV layout as the heightmap): packed earth, on land only (the bridge models
+    # carry them over the river).
+    road_tex = nodes.new("ShaderNodeTexImage")
+    road_tex.image = bpy.data.images.load(str(SRC / "roads.png"))
+    road_tex.image.colorspace_settings.name = "Non-Color"  # a mask, not a colour
+    road_on_land = nodes.new("ShaderNodeMath")
+    road_on_land.operation = "MULTIPLY"
+    links.new(road_tex.outputs["Color"], road_on_land.inputs[0])
+    links.new(is_land.outputs[0], road_on_land.inputs[1])
+    road = nodes.new("ShaderNodeMix")
+    road.data_type = "RGBA"
+    road.inputs["B"].default_value = (0.36, 0.28, 0.18, 1)
+    links.new(road_on_land.outputs[0], road.inputs["Factor"])
+    links.new(rocky.outputs["Result"], road.inputs["A"])
+
     land_or_sea = nodes.new("ShaderNodeMix")
     land_or_sea.data_type = "RGBA"
     links.new(is_land.outputs[0], land_or_sea.inputs["Factor"])
     links.new(water.outputs["Color"], land_or_sea.inputs["A"])
-    links.new(rocky.outputs["Result"], land_or_sea.inputs["B"])
+    links.new(road.outputs["Result"], land_or_sea.inputs["B"])
     links.new(land_or_sea.outputs["Result"], bsdf.inputs["Base Color"])
 
     # Water is glossier than land, which gives the sea a soft sheen under the sun.

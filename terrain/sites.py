@@ -10,6 +10,8 @@ fly-to zoom).
 from __future__ import annotations
 
 import math
+import random
+from itertools import pairwise
 
 DIORAMA = 20.0
 # Scene units are km (scene.py), so one model metre is DIORAMA / 1000 scene units.
@@ -84,37 +86,140 @@ ROOF_SIDE_M, ROOF_HEIGHT_M = 11.0, 12.0  # eaves overhang the gallery by 0.5 m
 LANTERN_FACES = ("west", "south", "east")
 TOWER_FOOTPRINT: list[Rect] = [(-6.0, -6.0, 6.0, 6.0)]
 
-# Signal beacons stepping down from the tower toward the Capital: the edge device reporting to the cloud.
-# Distances along the line from the Watchtower to the Capital, km of ground.
+# Signal beacons beside the road from the Watchtower down to the Capital: the edge device reporting to the cloud,
+# passed along the route. Distances along the road from the tower, km of ground; set off the road to its east
+# left-hand side walking down from the tower, so they stand at the roadside rather than on it.
 BEACON_STEPS_KM = (1.2, 2.4, 3.6)
+BEACON_OFFSET_KM = 0.12
 
 
-def beacon_spots(
-    tower: tuple[float, float], capital: tuple[float, float], width_km: float, height_km: float
-) -> list[tuple[float, float]]:
-    """Heightmap positions of the signal beacons on the line from the Watchtower to the Capital.
+def beacon_spots(road: list[tuple[float, float]], width_km: float, height_km: float) -> list[tuple[float, float]]:
+    """Heightmap positions of the signal beacons along the Watchtower road, walking from the tower.
 
     Args:
-        tower, capital: (x, y) heightmap fractions (x east, y south), as in gen_island.LANDMARKS.
+        road: the road's waypoints as (x, y) heightmap fractions (x east, y south), Capital first, tower last
+            (gen_island.ROADS["watchtower"]).
         width_km, height_km: ground size of the map, km (fractions are not square).
 
     Returns:
         (x, y) heightmap fractions, one per BEACON_STEPS_KM entry, nearest the tower first.
+
+    Raises:
+        ValueError: if a step lies beyond the end of the road.
     """
-    dx_km, dy_km = (capital[0] - tower[0]) * width_km, (capital[1] - tower[1]) * height_km
-    length_km = math.hypot(dx_km, dy_km)
-    return [
-        (tower[0] + dx_km * s / length_km / width_km, tower[1] + dy_km * s / length_km / height_km)
-        for s in BEACON_STEPS_KM
-    ]
+    # Work in km (x east, y south), from the tower down.
+    pts = [(x * width_km, y * height_km) for x, y in reversed(road)]
+    spots = []
+    for step in BEACON_STEPS_KM:
+        walked = 0.0
+        for (x0, y0), (x1, y1) in pairwise(pts):
+            seg = math.hypot(x1 - x0, y1 - y0)
+            if walked + seg >= step:
+                t = (step - walked) / seg
+                ux, uy = (x1 - x0) / seg, (y1 - y0) / seg
+                # (uy, -ux) is the walking direction turned to its left, in this y-south frame.
+                ox, oy = uy * BEACON_OFFSET_KM, -ux * BEACON_OFFSET_KM
+                spots.append(((x0 + t * (x1 - x0) + ox) / width_km, (y0 + t * (y1 - y0) + oy) / height_km))
+                break
+            walked += seg
+        else:
+            raise ValueError(f"beacon step {step} km is beyond the road's end")
+    return spots
+
+
+# --- Observatory: the Solar System digital twin --------------------------------------------------------------------
+# A model of the sky that tracks the real one: a domed observatory on the highest peak with an orrery (the model)
+# on its terrace, beside the telescope (the real sky), and three signal lamps for the twin's ok / warning / fault.
+# The dome is verdigris copper, not white: white would vanish into the snow on the peak.
+# Sized up from the first draft (dome 6.4 m): at the fly-to zoom that dome was a 12 px dot. The terrace cannot grow
+# further: its flat pad must stop short of the map's highest point (gen_island.PADS).
+TERRACE_RADIUS_M, TERRACE_HEIGHT_M = 16.0, 2.0  # octagonal stone terrace (corner radius)
+TERRACE_INNER_M = TERRACE_RADIUS_M * math.cos(math.pi / 8)  # the octagon's edge midpoints: the usable radius
+DRUM_RADIUS_M, DRUM_HEIGHT_M = 8.5, 10.0
+DOME_RADIUS_M = 9.0
+SLIT_WIDTH_M = 2.0  # the open shutter, facing south (toward the map's viewer)
+ORRERY_CENTRE_M = (10.6, -4.7)  # midway between the drum (8.5) and the terrace edge (14.8)
+ORRERY_PLINTH_M = 6.0  # diameter of its stone plinth
+# (ring radius, planet radius, planet angle in degrees) for each orbit, inner first.
+ORRERY_ORBITS = [(1.2, 0.30, 40.0), (1.85, 0.40, 160.0), (2.5, 0.45, 280.0)]
+LAMPS = ("Lit_Ok", "Lit_Warn", "Lit_Fault")  # south to north on the terrace's west side
+LAMP_SPOTS_M = [(-12.0, -4.0 + 2.0 * i) for i in range(len(LAMPS))]
+
+
+# --- Capital: About (education and skills) ----------------------------------------------------------------------------
+# The crossroads where everything meets: a walled town with the academy hall and its clock tower (the degree) on the
+# market square, and a gate in the wall for each road out to a landmark (gen_island.ROADS).
+WALL_RADIUS_M, WALL_HEIGHT_M, WALL_THICK_M = 38.0, 7.0, 2.2
+WALL_SEGMENTS = 32
+GATE_TOWER_M = 8.0  # side of a gate tower
+GATE_GAP_M = 5.0  # street width at each gate (100 m on the map); wider streets emptied the town between close gates
+SQUARE: Rect = (-11.0, -9.0, 11.0, 5.0)  # market square, south of the hall
+HALL: Rect = (-10.0, 5.5, 10.0, 11.5)  # academy hall on the square's north side
+CLOCK_TOWER_M = (6.0, 28.0)  # side, height to the foot of the spire
+CORE_REACH_M = math.hypot(11.0, 11.5)  # farthest corner of the square and the hall
+# Rings of houses between the core and the wall: centre radius of each ring. Houses stand with their long side to
+# the ring street (ridge along the street), HOUSE_DEPTH_M deep, HOUSE_LENGTHS_M long, HOUSE_GAP_M apart.
+HOUSE_RINGS_M = (19.0, 26.5, 33.5)
+HOUSE_DEPTH_M = 6.0
+HOUSE_LENGTHS_M = (6.0, 7.0, 8.0)
+HOUSE_GAP_M = 1.2
+
+
+def gate_yaws(capital: tuple[float, float], roads: dict[str, list], width_km: float, height_km: float) -> list[float]:
+    """Direction of each road as it leaves the Capital: where the gates go.
+
+    Args:
+        capital: (x, y) heightmap fractions of the Capital.
+        roads: road name -> waypoints as (x, y) heightmap fractions, each starting at the Capital.
+        width_km, height_km: ground size of the map, km.
+
+    Returns:
+        Scene yaw of each road's first leg, degrees counter-clockwise from east, in the roads' order.
+    """
+    yaws = []
+    for points in roads.values():
+        (x0, y0), (x1, y1) = capital, points[1]
+        yaws.append(math.degrees(math.atan2(-(y1 - y0) * height_km, (x1 - x0) * width_km)))  # map y runs south
+    return yaws
+
+
+def angle_gap_deg(a: float, b: float) -> float:
+    """Smallest angle between two directions, degrees (0-180)."""
+    return abs((a - b + 180) % 360 - 180)
+
+
+def houses(gates_deg: list[float], seed: int = 7) -> list[tuple[float, float, float, float]]:
+    """Houses in rings around the square, leaving a street open at each gate.
+
+    Args:
+        gates_deg: gate directions (gate_yaws), degrees.
+        seed: fixed, so the town is the same on every render.
+
+    Returns:
+        (x, y, yaw_deg, length_m) per house: centre in model metres, the long side (ridge) along yaw_deg.
+    """
+    rng = random.Random(seed)
+    out = []
+    for r in HOUSE_RINGS_M:
+        inner = r - HOUSE_DEPTH_M / 2  # tightest radius: neighbours are spaced along it, so their corners never touch
+        a = rng.uniform(0, 360)
+        end = a + 360
+        while True:
+            length = rng.choice(HOUSE_LENGTHS_M)
+            step = math.degrees((length + HOUSE_GAP_M) / inner)
+            if a + step > end:
+                break
+            mid = a + step / 2
+            # Leave the street to each gate clear: half the gap plus half the house, as an angle at this ring.
+            if all(angle_gap_deg(mid, g) > math.degrees((GATE_GAP_M + length) / 2 / inner) for g in gates_deg):
+                t = math.radians(mid)
+                out.append((r * math.cos(t), r * math.sin(t), mid + 90, length))
+            a += step
+    return out
 
 
 # --- All sites -------------------------------------------------------------------------------------------------------
-# Footprint of each modelled site, model metres; tests check these stay on their flat pad (gen_island.PADS).
-FOOTPRINTS: dict[str, list[Rect]] = {
-    "homestead": [*FARM_FOOTPRINT, FIELD],
-    "watchtower": TOWER_FOOTPRINT,
-}
+# --- All sites -------------------------------------------------------------------------------------------------------
 
 
 def reach_m(rects: list[Rect]) -> float:
@@ -127,3 +232,13 @@ def reach_m(rects: list[Rect]) -> float:
         Distance of the farthest corner, model metres.
     """
     return max(math.hypot(x, y) for x0, y0, x1, y1 in rects for x in (x0, x1) for y in (y0, y1))
+
+
+# How far each modelled site reaches from its centre, model metres; tests check it stays on its flat pad
+# (gen_island.PADS). The round sites use their radius: their bounding rects would overstate it by 40 %.
+REACH_M: dict[str, float] = {
+    "homestead": reach_m([*FARM_FOOTPRINT, FIELD]),
+    "watchtower": reach_m(TOWER_FOOTPRINT),
+    "capital": WALL_RADIUS_M + GATE_TOWER_M / 2 * math.sqrt(2),
+    "observatory": TERRACE_RADIUS_M,
+}
