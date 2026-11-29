@@ -48,7 +48,7 @@ LANDMARKS: dict[str, tuple[float, float]] = {
 
 # Flat pads under the landmark models (terrain/landmarks.py): inner radius (fully flat) as a fraction of the map width.
 # The diorama-scale buildings (sites.py) would otherwise sit half-buried on the slope. Sized to each site's footprint:
-# the Homestead (yard + field) reaches 1.33 km from its centre (0.022 = 1.41 km), the Watchtower 0.14 km
+# the Homestead (yard + field) reaches 1.33 km from its centre (0.022 = 1.41 km), the Watchtower 0.17 km
 # (0.004 = 0.26 km). Each pad blends back to the natural ground over `blend` times its inner radius: the Watchtower's
 # ridge needs a long blend, or the ring around its small pad is steeper than the ridge and renders as a rock band.
 PADS: dict[str, tuple[float, float]] = {"homestead": (0.022, 1.2), "watchtower": (0.004, 3.0)}  # (inner radius, blend)
@@ -180,6 +180,7 @@ def generate(seed: int, width_px: int = WIDTH_PX, height_px: int = HEIGHT_PX) ->
     # Harbor: a low quay a few metres above the water.
     quay = gaussian(x, y, *LANDMARKS["harbor"], 0.03, aspect)
     elevation = elevation * (1 - quay) + 6 * quay
+
     # River: a valley that softens the relief around the course, then a channel cut just below sea level,
     # so the rendered sea colour fills it.
     # Domain warp: measuring the distance from slightly shifted pixel positions bends the straight

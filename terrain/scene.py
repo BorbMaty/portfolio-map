@@ -2,7 +2,7 @@
 
 Run inside Blender (needs bpy, so not part of the uv project):
   blender -b -P terrain/scene.py -- [--exaggeration 2.5] [--size 1024] [--tilt 25] [--out draft.png] [--save]
-                                     [--only <landmark id>] [--no-landmarks]
+                                     [--only <landmark id>] [--span 3] [--no-landmarks]
 
 Scale: 1 Blender unit = 1 km, so the camera and light numbers read as real distances.
 Landmarks (landmarks.py) are built on the terrain; --only renders a close-up of one of them to
@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
 
     Returns:
         Namespace with exaggeration (factor), size (px), tilt (degrees), out (file name), save (bool),
-        only (landmark id or None) and no_landmarks (bool).
+        only (landmark id or None), span (km) and no_landmarks (bool).
     """
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser(prog="scene.py")
@@ -267,13 +267,16 @@ def main() -> None:
     """Reset the scene, build terrain, camera and light, render to tiles-src/<out>.
 
     Raises:
-        SystemExit: if heightmap.json is missing (gen_island.py has not been run).
+        SystemExit: if heightmap.json is missing (gen_island.py has not been run) or --only names no landmark.
     """
     args = parse_args()
     meta_path = SRC / "heightmap.json"
     if not meta_path.exists():
         sys.exit(f"{meta_path} not found: run `uv run --project terrain terrain/gen_island.py` first")
     meta = json.loads(meta_path.read_text())
+    # Check --only before the slow part (terrain, landmarks, downloads), not after it.
+    if args.only and args.only not in meta["landmarks"]:
+        sys.exit(f"unknown landmark {args.only}: one of {', '.join(meta['landmarks'])}")
     lo_m = meta["elevation_m"]["min"]
 
     def displaced_km(elevation_m: float) -> float:
@@ -296,8 +299,6 @@ def main() -> None:
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(SRC / args.out)
     if args.only:
-        if args.only not in meta["landmarks"]:
-            sys.exit(f"unknown landmark {args.only}: one of {', '.join(meta['landmarks'])}")
         lm = meta["landmarks"][args.only]
         w_km, h_km = meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000
         spot = Vector(((lm["x"] - 0.5) * w_km, (0.5 - lm["y"]) * h_km, displaced_km(lm["elevation_m"])))
@@ -305,17 +306,17 @@ def main() -> None:
         scene.render.resolution_x = scene.render.resolution_y = args.size
         scene.render.filepath = str(SRC / f"lm_{args.only}.png")
     bpy.ops.render.render(write_still=True)
-    if args.only:
-        return  # a close-up: the map positions below belong to the full render
 
     # Where each landmark lands on this render (tilt shifts high ground up the image), rounded to 0.1 % of the
-    # image: copy these into src/map/regions.ts.
-    width_km, height_km = meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000
-    spots = {}
-    for name, lm in meta["landmarks"].items():
-        u, v = project(lm["x"], lm["y"], displaced_km(lm["elevation_m"]), width_km, height_km, relief_km, args.tilt)
-        spots[name] = {"x": round(u, 3), "y": round(v, 3)}
-    (SRC / "landmarks.json").write_text(json.dumps(spots, indent=2))
+    # image: copy these into src/map/regions.ts. Not for a close-up: the positions belong to the full render.
+    if not args.only:
+        width_km, height_km = meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000
+        spots = {}
+        for name, lm in meta["landmarks"].items():
+            z_km = displaced_km(lm["elevation_m"])
+            u, v = project(lm["x"], lm["y"], z_km, width_km, height_km, relief_km, args.tilt)
+            spots[name] = {"x": round(u, 3), "y": round(v, 3)}
+        (SRC / "landmarks.json").write_text(json.dumps(spots, indent=2))
 
     if args.save:
         bpy.ops.wm.save_as_mainfile(filepath=str(SRC / "terrain.blend"))

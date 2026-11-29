@@ -48,7 +48,6 @@ MATERIALS: dict[str, tuple[tuple[float, float, float], float, tuple[float, float
     "Env_PaintWhite": ((0.85, 0.85, 0.83), 0.6, None),
     "Env_PaintYellow": ((0.80, 0.60, 0.05), 0.6, None),
     "Env_PaintGreen": ((0.10, 0.28, 0.14), 0.6, None),
-    "Env_Glass": ((0.10, 0.12, 0.15), 0.2, (1.0, 0.75, 0.40)),  # windows: lit at night like Lit_Window
     "Env_Hay": ((0.62, 0.52, 0.28), 1.0, None),
     "Env_HayOld": ((0.45, 0.40, 0.26), 1.0, None),
     # The implements (Impl_*), in their sim paint: blue plough, green trailer.
@@ -77,15 +76,16 @@ def material(name: str) -> bpy.types.Material:
         The material. Lit_* materials (and window glass) get an emission colour at strength 0: off by day.
     """
     base = name.split(".")[0]
+    if base == "Env_Glass":  # the sim's window glass: lit at night like the other windows
+        base = "Lit_Window"
     if base not in MATERIALS:
         log.warning("no colour for material %s, using %s", name, FALLBACK)
         base = FALLBACK
-    key = "Lit_Window" if base == "Env_Glass" else base
-    mat = bpy.data.materials.get(f"LM_{key}")
+    mat = bpy.data.materials.get(f"LM_{base}")
     if mat:
         return mat
     colour, rough, emit = MATERIALS[base]
-    mat = bpy.data.materials.new(f"LM_{key}")
+    mat = bpy.data.materials.new(f"LM_{base}")
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*colour, 1)
@@ -98,6 +98,13 @@ def material(name: str) -> bpy.types.Material:
 
 def ground_km(terrain: bpy.types.Object, x_km: float, y_km: float) -> float:
     """Height of the displaced terrain surface under a scene point.
+
+    Args:
+        terrain: the displaced terrain object.
+        x_km, y_km: scene position, km (x east, y north).
+
+    Returns:
+        Ground height, km (scene z).
 
     Raises:
         RuntimeError: if the point is off the terrain (the downward ray misses it).
@@ -133,6 +140,9 @@ def site_root(
         size_km: (width, height) of the ground, km.
         half_m: half the footprint, model metres: the root sits at the lowest ground under the footprint's corners,
             so nothing floats on a slope (the uphill side sinks in instead). 0 = ground at the spot itself.
+
+    Returns:
+        The empty (scale KM_PER_M), linked to the scene.
     """
     x_km, y_km = (x_frac - 0.5) * size_km[0], (0.5 - y_frac) * size_km[1]
     h = half_m * sites.KM_PER_M
@@ -163,6 +173,12 @@ def part(
         mat: MATERIALS name.
         yaw_deg: turn about z, degrees.
         verts: sides of a cylinder or cone.
+
+    Returns:
+        The new mesh object.
+
+    Raises:
+        ValueError: on an unknown kind.
     """
     if kind == "box":
         bpy.ops.mesh.primitive_cube_add(size=1)
@@ -183,17 +199,28 @@ def part(
 def fetch_fbx(name: str, cache: Path) -> Path:
     """Download a TractorVR asset FBX at the pinned commit, once.
 
+    Args:
+        name: asset name, e.g. "Barn" (Assets/Models/Env/<name>.fbx in TractorVR).
+        cache: folder to keep the downloads in.
+
+    Returns:
+        Path of the cached FBX.
+
     Raises:
-        RuntimeError: if the download fails (offline, or the asset is not at that commit).
+        RuntimeError: if the download fails (offline, stalled, or the asset is not at that commit).
     """
     path = cache / sites.TRACTORVR_COMMIT[:8] / f"{name}.fbx"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         url = sites.TRACTORVR_FBX_URL.format(commit=sites.TRACTORVR_COMMIT, name=name)
+        # Download to .part and rename when complete: an interrupted run must not leave a truncated FBX in the cache.
+        part_path = path.with_suffix(".part")
         try:
-            urllib.request.urlretrieve(url, path)
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                part_path.write_bytes(resp.read())
+            part_path.replace(path)
         except OSError as e:
-            path.unlink(missing_ok=True)
+            part_path.unlink(missing_ok=True)
             raise RuntimeError(f"could not download {url}: {e}") from e
     return path
 
@@ -201,7 +228,14 @@ def fetch_fbx(name: str, cache: Path) -> Path:
 def build_homestead(
     terrain: bpy.types.Object, spot: tuple[float, float], size_km: tuple[float, float], cache: Path
 ) -> None:
-    """Tractor VR: the sim's own farmyard (barn, shed, silos, farmhouse, Székely gate) and a ploughed field."""
+    """Tractor VR: the sim's own farmyard (barn, shed, silos, farmhouse, Székely gate) and a ploughed field.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Homestead.
+        size_km: (width, height) of the ground, km.
+        cache: folder for the downloaded FBXs.
+    """
     root = site_root("LM_homestead", terrain, *spot, size_km)  # on its flat pad (gen_island.PADS)
     for asset, x, y in sites.FARM:
         holder = bpy.data.objects.new(f"Farm_{asset}", None)
@@ -211,10 +245,14 @@ def build_homestead(
         holder.rotation_euler.z = math.pi
         before = set(bpy.data.objects)
         bpy.ops.import_scene.fbx(filepath=str(fetch_fbx(asset, cache)))
-        for ob in set(bpy.data.objects) - before:
-            if "_Full" in ob.name:  # each FBX holds a PC (_Full) and a Quest (_Light) variant: keep the light one
-                bpy.data.objects.remove(ob)
-                continue
+        new = set(bpy.data.objects) - before
+        # Each FBX holds a PC (_Full) and a Quest (_Light) variant: keep the light one. Remove whole _Full subtrees
+        # first, so no child is left behind unparented (its metre-space transform would then be read as km).
+        full = {o for o in new if "_Full" in o.name}
+        full |= {c for o in full for c in o.children_recursive}
+        for ob in full:
+            bpy.data.objects.remove(ob)
+        for ob in new - full:
             if ob.parent is None:
                 ob.parent = holder
             if ob.type == "MESH":
@@ -231,7 +269,11 @@ def build_homestead(
 
 
 def tower(root: bpy.types.Object) -> None:
-    """The Watchtower itself, in model metres around its foot."""
+    """The Watchtower itself, in model metres around its foot.
+
+    Args:
+        root: the site's empty (site_root).
+    """
     side, top = sites.TOWER_SIDE_M, sites.TOWER_HEIGHT_M
     part(root, "box", (0, 0, 0), (sites.TOWER_BASE_M,) * 2 + (3.0,), "StoneDark")  # plinth, half sunk in
     part(root, "box", (0, 0, top / 2), (side, side, top), "Stone")
@@ -261,7 +303,13 @@ def tower(root: bpy.types.Object) -> None:
 def build_watchtower(
     terrain: bpy.types.Object, spot: tuple[float, float], capital: tuple[float, float], size_km: tuple[float, float]
 ) -> None:
-    """PrinterMonitor: the tower on the ridge, and its signal beacons stepping down toward the Capital."""
+    """PrinterMonitor: the tower on the ridge, and its signal beacons stepping down toward the Capital.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot, capital: (x, y) heightmap fractions of the Watchtower and the Capital.
+        size_km: (width, height) of the ground, km.
+    """
     tower(site_root("LM_watchtower", terrain, *spot, size_km))
     for i, (x, y) in enumerate(sites.beacon_spots(spot, capital, *size_km)):
         # Off the pad, on the slope: settle each cairn on the lowest ground under it.

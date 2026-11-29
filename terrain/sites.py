@@ -118,5 +118,12 @@ FOOTPRINTS: dict[str, list[Rect]] = {
 
 
 def reach_m(rects: list[Rect]) -> float:
-    """Farthest corner of any rect from the site centre, model metres."""
+    """Farthest corner of any rect from the site centre.
+
+    Args:
+        rects: footprint rects, model metres around the site centre.
+
+    Returns:
+        Distance of the farthest corner, model metres.
+    """
     return max(math.hypot(x, y) for x0, y0, x1, y1 in rects for x in (x0, x1) for y in (y0, y1))

@@ -89,6 +89,19 @@ def test_landmark_pad_is_flat_and_keeps_the_centre(elev, monkeypatch, name):
     assert at(elev, name) == pytest.approx(at(generate(seed=7, width_px=W, height_px=H), name))
 
 
+def test_pads_keep_heightmap_json(monkeypatch):
+    # Regression: heightmap.json (every landmark's elevation and the min/max that normalise the PNG) feeds the map
+    # pins in regions.ts, so the pads must not change any of it. Full size, the real seed: what main() writes.
+    def meta(e):
+        _, lo, hi = to_uint16(e)
+        rows, cols = e.shape
+        return lo, hi, [e[round(y * (rows - 1)), round(x * (cols - 1))] for x, y in LANDMARKS.values()]
+
+    with_pads = meta(generate(seed=21))
+    monkeypatch.setattr(gen_island, "PADS", {})
+    assert with_pads == meta(generate(seed=21))
+
+
 def test_polyline_distance():
     x, y = np.array([0.5, 0.0]), np.array([0.1, 0.0])
     d = polyline_distance(x, y, [(0.0, 0.0), (1.0, 0.0)], aspect=1.0)
