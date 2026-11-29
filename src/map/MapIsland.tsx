@@ -9,7 +9,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type OpenSeadragon from 'openseadragon';
 import './map.css';
-import { VISITED_KEY } from './regions';
+import { DENSE_CLOUD_SPREAD, FOG_RADIUS, VISITED_KEY } from './regions';
 
 export interface Landmark {
   id: string;
@@ -35,14 +35,7 @@ export interface FogPatch {
   density: 'dense' | 'mist';
 }
 
-/**
- * Fog patch radius as a fraction of the map width. A dense patch hides a whole site: the Harvest Fields patchwork
- * reaches 3.2 km (0.05, 67 % of 0.075), where core and clouds together cover at least ~78 % (map.css), and solid
- * further in.
- */
-const FOG_RADIUS = { dense: 0.075, mist: 0.04 };
-/** A dense patch's clouds spread this much wider than its solid core, so the bank frays out instead of ending in a disc. */
-const DENSE_CLOUD_SPREAD = 1.6;
+
 
 
 interface Props {

@@ -103,7 +103,12 @@ Status: `[x]` done · `[ ]` open.
   notice needed). The fog is HTML (so the preview and the no-JS map have it), handed to OpenSeadragon as an overlay;
   its texture is `public/fog.webp` (13.7 KB, `terrain/make_fog.py`). Publishing a draft clears its fog, no re-render.
   Landing page is now 275 of its 300 KB budget.
-- [ ] **3.3** Per-project and landing/CV OG images, sitemap, SEO.
+- [x] **3.3** Per-project and landing/CV OG images, sitemap, SEO (PR #40). Link-preview cards for `/` and `/cv/`
+  (1200 x 630, `dist/og/*.jpg`): a page in the site's fonts over the map, with the map's dense fog so drafts stay
+  hidden, screenshotted after the build by `scripts/build-og.ts` (like `cv.pdf`; no new dependency). Project pages
+  keep their hero as og:image. `/sitemap.xml` and `/robots.txt` are static endpoints (no sitemap dependency); a
+  schema.org Person (JSON-LD) on the landing page. Open for 3.4: Search Console check with Mara's Google account,
+  and the short privacy note (no cookies; cookieless analytics; theme kept in the browser).
 - [ ] **3.4** Domain, final Lighthouse and content check → **launch**.
 
 ## Later

@@ -37,3 +37,12 @@ export const regions: Region[] = [
 /** sessionStorage key of the regions whose project pages were visited (written by ProjectPage.astro, read by the map's
  * fog of war in MapIsland). Here, in plain data, so a project page can use it without loading the map's code. */
 export const VISITED_KEY = 'visited-regions';
+
+/**
+ * Fog patch radius as a fraction of the map width. A dense patch hides a whole site: the Harvest Fields patchwork
+ * reaches 3.2 km (0.05, 67 % of 0.075), where core and clouds together cover at least ~78 % (map.css), and solid
+ * further in.
+ */
+export const FOG_RADIUS = { dense: 0.075, mist: 0.04 };
+/** A dense patch's clouds spread this much wider than its solid core, so the bank frays out instead of ending in a disc. */
+export const DENSE_CLOUD_SPREAD = 1.6;

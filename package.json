@@ -7,7 +7,8 @@
     "check": "astro check",
     "build": "astro check && astro build",
     "build:pdf": "node scripts/build-cv-pdf.ts",
-    "build:all": "pnpm build && pnpm build:pdf",
+    "build:og": "node scripts/build-og.ts",
+    "build:all": "pnpm build && pnpm build:pdf && pnpm build:og",
     "preview": "astro preview",
     "test": "playwright test",
     "tiles": "uv run --project terrain terrain/make_tiles.py && uv run --project terrain terrain/make_tiles.py tiles-src/night.png --out public/map-night"
