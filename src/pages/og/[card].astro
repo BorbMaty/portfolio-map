@@ -1,0 +1,116 @@
+---
+/**
+ * Link-preview cards (phase 3.3): what LinkedIn, Slack, WhatsApp etc. show when / or /cv/ is shared.
+ * Each card is a 1200 x 630 page in the site's own fonts over the map; scripts/build-og.ts screenshots it to
+ * dist/og/<card>.jpg after the build and then deletes this page from dist/, so only the image is deployed.
+ * The text comes from cv.yaml, so the cards never drift from the site.
+ */
+import type { GetStaticPaths } from 'astro';
+import { Font } from 'astro:assets';
+import { getCv } from '../../lib/content';
+import { getFog } from '../../map/landmarks';
+import { readMapImageSize } from '../../map/mapImage';
+
+export const getStaticPaths = (() => [{ params: { card: 'home' } }, { params: { card: 'cv' } }]) satisfies GetStaticPaths;
+
+const { card } = Astro.params;
+const cv = await getCv();
+const host = new URL(Astro.site ?? 'http://localhost').host;
+
+// The map's dense fog (drafts, the Keep) goes on the card too, so a shared link never shows what the site hides.
+// Same geometry as MapIsland's (FOG_RADIUS dense 0.075 x DENSE_CLOUD_SPREAD 1.6), in the card's map box below.
+const MAP = { left: 280, width: 960 }; // px: the background map (right -40px, 960px wide)
+const { width, height } = readMapImageSize();
+const mapHeight = (MAP.width * height) / width;
+const mapTop = (630 - mapHeight) / 2;
+const fogR = 0.075 * 1.6 * MAP.width; // px
+const fog = (await getFog())
+  .filter((f) => f.density === 'dense')
+  .map((f) => ({ x: MAP.left + f.x * MAP.width, y: mapTop + f.y * mapHeight }));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <Font cssVariable="--font-body" />
+    <Font cssVariable="--font-display" />
+    <title>{cv.name}</title>
+  </head>
+  <body>
+    {fog.map((f) => <div class="fog" style={{ left: `${f.x - fogR}px`, top: `${f.y - fogR}px`, width: `${2 * fogR}px`, height: `${2 * fogR}px` }} />)}
+    <div class="card">
+      {card === 'cv' && <p class="kicker">Curriculum Vitae</p>}
+      <h1>{cv.name}</h1>
+      <p class="headline">{cv.headline}</p>
+      {card === 'home' && <p class="story">I build software that sees, simulates and monitors the physical world.</p>}
+      <p class="host">{host}</p>
+    </div>
+  </body>
+</html>
+
+<style>
+  /* The site's day palette (global.css) over the rendered map: parchment panel left, the realm to the right. */
+  :global(html, body) {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+  }
+  :global(body) {
+    background:
+      linear-gradient(90deg, #f6f0e1 0%, #f6f0e1 42%, rgb(246 240 225 / 0.8) 52%, rgb(246 240 225 / 0) 66%),
+      url('/map/preview.webp') right -40px center / 960px auto no-repeat, /* MAP in the frontmatter */
+      #dfe7ea; /* sea-blue behind the map's top and bottom edges */
+    color: #2b2118;
+    font-family: var(--font-body);
+  }
+  .fog {
+    position: absolute;
+    background: #f6f0e1; /* the panel's parchment: a patch that reaches the panel (the Keep) vanishes into it */
+    mask-image: radial-gradient(closest-side, black 40%, transparent 100%);
+  }
+  .card {
+    position: relative; /* above the fog */
+    box-sizing: border-box;
+    width: 680px;
+    height: 630px;
+    padding: 72px 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+  }
+  .kicker {
+    margin: 0;
+    color: #2f5d3a;
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 600;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 60px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .headline {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 600;
+  }
+  .story {
+    margin: 0;
+    color: #5a4a3a;
+    font-size: 26px;
+    line-height: 1.35;
+  }
+  .host {
+    margin: 24px 0 0;
+    color: #2f5d3a;
+    font-size: 22px;
+    font-weight: 600;
+  }
+</style>

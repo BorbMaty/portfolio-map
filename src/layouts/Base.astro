@@ -6,6 +6,8 @@
  *   title       — page title, without the site name suffix
  *   description — meta/OG description
  *   image       — optional local image for og:image (exported as 1200 px JPEG, the most widely supported format)
+ *   ogCard      — or a link-preview card made after the build (scripts/build-og.ts): 'home' or 'cv'
+ *   jsonLd      — optional structured data (schema.org) for search engines, emitted as JSON-LD
  *   noindex     — for pages that are not real content (404): no canonical/og:url, robots noindex
  */
 import '../styles/global.css';
@@ -17,15 +19,19 @@ interface Props {
   title: string;
   description: string;
   image?: ImageMetadata;
+  ogCard?: 'home' | 'cv';
+  jsonLd?: Record<string, unknown>;
   noindex?: boolean;
 }
-const { title, description, image, noindex = false } = Astro.props;
+const { title, description, image, ogCard, jsonLd, noindex = false } = Astro.props;
 const cv = await getCv();
 
 const fullTitle = title === cv.name ? title : `${title} · ${cv.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = image ? await getImage({ src: image, width: 1200, format: 'jpeg' }) : undefined;
-const ogUrl = og ? new URL(og.src, Astro.site) : undefined;
+const ogUrl = og ? new URL(og.src, Astro.site) : ogCard ? new URL(`/og/${ogCard}.jpg`, Astro.site) : undefined;
+// JSON in a <script>: escape "<" so no value can close the tag (e.g. a "</script>" in some future text).
+const jsonLdText = jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c');
 // The first variant of each font is its Latin file (astro.config.mjs lists latin before latin-ext).
 const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
   const url = fontData[v]?.[0]?.src[0]?.url;
@@ -53,6 +59,9 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
     <meta property="og:description" content={description} />
     {!noindex && <meta property="og:url" content={canonical} />}
     {ogUrl && <meta property="og:image" content={ogUrl} />}
+    {ogCard && <meta property="og:image:width" content="1200" />}
+    {ogCard && <meta property="og:image:height" content="630" />}
+    {jsonLdText && <script type="application/ld+json" set:html={jsonLdText} />}
     <meta name="twitter:card" content={ogUrl ? 'summary_large_image' : 'summary'} />
     <meta name="theme-color" content="#f6f0e1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c2430" media="(prefers-color-scheme: dark)" />

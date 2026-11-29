@@ -579,3 +579,50 @@ test('fog: clicks pass through, and reduced motion turns off the clearing fade',
   await expect(page.locator('.map-fog')).toHaveCSS('pointer-events', 'none');
   await expect(page.locator('.map-fog .mist').first()).toHaveCSS('transition-duration', '0s');
 });
+
+// Phase 3.3: link previews, sitemap, robots.txt and structured data.
+/** Width and height of a baseline or progressive JPEG, read from its SOF marker. */
+function jpegSize(buf: Buffer): { width: number; height: number } {
+  let i = 2; // after the SOI marker
+  while (i < buf.length) {
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc3) return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  throw new Error('no SOF marker: not a JPEG');
+}
+
+for (const [path, card] of [['/', 'home'], ['/cv/', 'cv']] as const) {
+  test(`${path} has a 1200 x 630 link-preview card`, async ({ page, request }) => {
+    await page.goto(path);
+    const expected = new URL(`/og/${card}.jpg`, site).href; // on the configured site, like the other OG URLs
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', expected);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+    const res = await request.get(`/og/${card}.jpg`);
+    expect(res.headers()['content-type']).toContain('image/jpeg');
+    expect(jpegSize(await res.body())).toEqual({ width: 1200, height: 630 });
+    // The card's source page is removed after the screenshot: only the image is deployed.
+    expect((await request.get(`/og/${card}/`)).status()).toBe(404);
+  });
+}
+
+test('sitemap.xml lists exactly the real pages, and robots.txt points to it', async ({ request }) => {
+  const xml = await (await request.get('/sitemap.xml')).text();
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const pages = ['/', '/about/', '/cv/', ...published.map((s) => `/projects/${s}/`)];
+  expect(locs.sort()).toEqual(pages.map((p) => new URL(p, site).href).sort()); // no drafts, no 404, no cards
+  for (const p of pages) expect((await request.get(p)).status()).toBe(200);
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toContain(`Sitemap: ${new URL('/sitemap.xml', site).href}`);
+});
+
+test('the landing page describes the person for search engines (JSON-LD)', async ({ page }) => {
+  await page.goto('/');
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '');
+  const cvName = readFileSync(new URL('../src/content/cv.yaml', import.meta.url), 'utf8').match(/^name:\s*(.+)$/m)?.[1];
+  expect(data['@type']).toBe('Person');
+  expect(data.name).toBe(cvName);
+  expect(data.url).toBe(new URL('/', site).href);
+  expect(data.sameAs.length).toBeGreaterThan(0);
+  expect(data.sameAs.every((u: string) => u.startsWith('https://'))).toBe(true);
+});

@@ -11,7 +11,7 @@ const cv = await getCv();
 const projects = await getProjects();
 ---
 
-<Base title="CV" description={`CV of ${cv.name}: ${cv.headline}.`}>
+<Base title="CV" description={`CV of ${cv.name}: ${cv.headline}.`} ogCard="cv">
   <div class="cv">
     <header>
       <h1>{cv.name}</h1>

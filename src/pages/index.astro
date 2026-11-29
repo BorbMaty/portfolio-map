@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { cvPdfName, getCv, getProjects, isEmail, isUrl } from '../lib/content';
+import { personJsonLd } from '../lib/seo';
 
 import JourneyPath from '../components/JourneyPath.astro';
 import MapIsland from '../map/MapIsland';
@@ -26,7 +27,12 @@ const cardSizes = (weight: string) =>
 const cardWidths = [320, 660, 990, 1320];
 ---
 
-<Base title={cv.name} description={`${cv.headline}. I build software that sees, simulates and monitors the physical world.`}>
+<Base
+  title={cv.name}
+  description={`${cv.headline}. I build software that sees, simulates and monitors the physical world.`}
+  ogCard="home"
+  jsonLd={personJsonLd(cv, Astro.site)}
+>
   <section class="banner wrap" aria-labelledby="hero-name">
     <h1 id="hero-name">{cv.name}</h1>
     <p class="headline">{cv.headline}</p>
