@@ -272,11 +272,41 @@ test('map budgets: first view tiles < 800 KB, everything else < 300 KB', async (
   expect(rest).toBeLessThan(300 * 1024);
 });
 
+test('each theme loads only its own map tiles, and the toggle switches them', async ({ page }) => {
+  const tiles = { day: 0, night: 0 };
+  page.on('requestfinished', (r) => {
+    if (r.url().includes('/map/terrain_files/')) tiles.day++;
+    if (r.url().includes('/map-night/terrain_files/')) tiles.night++;
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openLiveMap(page);
+  await page.waitForLoadState('networkidle');
+  expect(tiles.day).toBeGreaterThan(0);
+  expect(tiles.night).toBe(0); // the night layer sits at opacity 0: no downloads for day visitors
+  await page.getByRole('button', { name: /theme/i }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+  await expect.poll(() => tiles.night, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(page.locator('.map-frame img.night')).toBeAttached();
+});
+
+test('the night theme opens straight onto the night map', async ({ page }) => {
+  let dayTiles = 0;
+  page.on('requestfinished', (r) => {
+    if (r.url().includes('/map/terrain_files/')) dayTiles++;
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openLiveMap(page);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+  expect(dayTiles).toBe(0);
+});
+
 test('the map shows the terrain at its own aspect ratio', async ({ page }) => {
   await page.goto('/');
   // Landmarks are placed as fractions of the render, so the frame must match its aspect ratio exactly.
   await expect(page.locator('.map-frame')).toHaveAttribute('style', /aspect-ratio:\s*\d+ \/ \d+/);
-  await expect(page.locator('.map-frame img')).toHaveAttribute('src', '/map/preview.webp');
+  await expect(page.locator('.map-frame img.day')).toHaveAttribute('src', '/map/preview.webp');
+  await expect(page.locator('.map-frame img.night')).toHaveAttribute('src', '/map-night/preview.webp');
 });
 
 test('no draft media is copied into dist/', () => {

@@ -46,7 +46,7 @@ blender -b -P terrain/scene.py -- --exaggeration 3 --tilt 30 --save   # tweak; -
 blender -b -P terrain/scene.py -- --only capital --span 3   # close-up draft of one landmark: tiles-src/lm_capital.png
 blender -b -P terrain/scene.py -- --size 8192 --grid 1600 --out render.png            # tile source (day), ~30 s
 blender -b -P terrain/scene.py -- --size 8192 --grid 1600 --night --out night.png     # night theme
-pnpm tiles                                         # tiles-src/render.png -> public/map/terrain.dzi + WebP tiles
+pnpm tiles                                         # render.png -> public/map/, night.png -> public/map-night/ (DZI + WebP)
 cd terrain && uv run pytest                        # tests: generator, framing, tiling
 ```
 
@@ -58,7 +58,9 @@ three Poly Haven aerial textures (CC0).
 `pnpm tiles --quality 70` makes smaller tiles.
 The tiles are generated and not versioned. CI downloads the render from the GitHub Release `terrain-src-3` and
 runs `pnpm tiles` before the build; to use it locally instead of rendering:
-`gh release download terrain-src-3 --pattern render.png --dir tiles-src && pnpm tiles`.
+`gh release download terrain-src-3 --pattern render.png --pattern night.png --dir tiles-src && pnpm tiles`.
+The map shows the night render in the night theme: both are layers in the viewer, and only the visible one loads
+tiles.
 
 The map (seed) and camera framing (tilt, exaggeration) are frozen: landmark positions in `src/map/regions.ts` are fractions of
 the render, so a new render may only change its size (`test_pins_match_regions_ts` checks this). A new render goes in a

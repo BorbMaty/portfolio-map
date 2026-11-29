@@ -49,13 +49,17 @@ export default function MapIsland({ landmarks, width, height }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    let themeWatch: MutationObserver | undefined;
     // Dynamic import: OpenSeadragon (~87 KB gzipped) is its own chunk, fetched only once the map is visible.
     import('openseadragon').then(({ default: OSD }) => {
       if (cancelled || !viewerEl.current) return;
       const reduceMotion = prefersReducedMotion();
+      // Day and night renders as two stacked layers, the theme's one opaque. OpenSeadragon loads no tiles for a layer
+      // at opacity 0 (since 2.1), so a visitor only downloads the theme they see; switching shows the other at once.
+      const night = () => document.documentElement.dataset.theme === 'night';
       const v = OSD({
         element: viewerEl.current,
-        tileSources: '/map/terrain.dzi',
+        tileSources: '/map/terrain.dzi', // the day layer; the night layer is added on open (below)
         showNavigationControl: false, // own buttons below; the default ones load extra images
         // The wheel scrolls the page, not the map: a landing page must not trap scrolling (decided 2026-11-28).
         // Zoom is by buttons, double-click or pinch; a single click does nothing, so clicking around is safe.
@@ -97,14 +101,34 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       v.addHandler('update-viewport', place);
       // After focusout, document.activeElement is only updated a moment later: check on the next frame.
       list.current?.addEventListener('focusout', () => requestAnimationFrame(place));
+      // Keep the preview underneath until the first full view of the visible layer is drawn: no blank flash.
+      const showWhenLoaded = (layer: OpenSeadragon.TiledImage) =>
+        layer.addOnceHandler('fully-loaded-change', () => frame.current?.classList.add('is-loaded'));
       v.addHandler('open', () => {
         frame.current?.classList.add('is-live');
-        // Keep the preview underneath until the first full view is drawn, so there is no blank flash.
-        v.world.getItemAt(0).addOnceHandler('fully-loaded-change', () => frame.current?.classList.add('is-loaded'));
+        // Set before the first draw, so a night visitor never fetches day tiles.
+        const day = v.world.getItemAt(0);
+        day.setOpacity(night() ? 0 : 1);
+        if (!night()) showWhenLoaded(day);
+        v.addTiledImage({
+          tileSource: '/map-night/terrain.dzi',
+          opacity: night() ? 1 : 0,
+          success: () => {
+            if (night()) showWhenLoaded(v.world.getItemAt(1));
+          },
+        });
       });
+      // Follow the theme toggle (Base.astro sets data-theme on <html>).
+      themeWatch = new MutationObserver(() => {
+        if (v.world.getItemCount() < 2) return; // night layer not added yet: its opacity is set from the theme then
+        v.world.getItemAt(0).setOpacity(night() ? 0 : 1);
+        v.world.getItemAt(1).setOpacity(night() ? 1 : 0);
+      });
+      themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     });
     return () => {
       cancelled = true;
+      themeWatch?.disconnect();
       viewer.current?.destroy();
       viewer.current = null;
     };
@@ -155,7 +179,9 @@ export default function MapIsland({ landmarks, width, height }: Props) {
 
   return (
     <div class="map-frame" ref={frame} style={{ aspectRatio: `${width} / ${height}` }}>
-      <img src="/map/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
+      {/* One preview per theme; CSS shows one, and a hidden lazy image is never fetched. */}
+      <img class="day" src="/map/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
+      <img class="night" src="/map-night/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
       <div class="map-viewer" ref={viewerEl} />
       <ul class="map-landmarks" ref={list}>
         {landmarks.map((l) => (

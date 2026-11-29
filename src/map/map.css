@@ -12,6 +12,11 @@
   width: 100%;
   height: 100%;
 }
+/* Each theme shows its own preview (the night one from the night render). */
+[data-theme='night'] .map-frame img.day,
+:root:not([data-theme='night']) .map-frame img.night {
+  display: none;
+}
 /* The viewer and the landmark layer cover the preview exactly. */
 .map-viewer,
 .map-landmarks {
