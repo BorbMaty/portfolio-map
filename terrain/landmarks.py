@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import math
 import urllib.request
+from itertools import pairwise
 from pathlib import Path
 
 import bpy
@@ -43,6 +44,15 @@ MATERIALS: dict[str, tuple[tuple[float, float, float], float, tuple[float, float
     "Street": ((0.20, 0.17, 0.13), 0.95, None),  # the town's packed-earth floor, darker than the square
     "Slate": ((0.10, 0.11, 0.13), 0.6, None),  # the academy's roofs: dark, so they stand out among the red ones
     "ClockFace": ((0.85, 0.85, 0.80), 0.5, None),
+    "Glass": ((0.10, 0.12, 0.15), 0.2, None),  # a free room's window: dark day and night
+    "Lit_Lighthouse": ((0.85, 0.80, 0.60), 0.2, (1.0, 0.90, 0.60)),
+    "LighthouseWhite": ((0.85, 0.85, 0.82), 0.5, None),
+    "RedPaint": ((0.55, 0.06, 0.04), 0.5, None),
+    "Flag": ((0.50, 0.05, 0.04), 0.8, None),  # the site's accent red
+    "Hull": ((0.18, 0.12, 0.08), 0.7, None),
+    "Sail": ((0.88, 0.85, 0.78), 0.9, None),
+    "Env_HayStack": ((0.62, 0.52, 0.28), 1.0, None),
+    "Env_HayGrey": ((0.45, 0.42, 0.35), 1.0, None),
     # TractorVR's Env_* materials (only names in the FBX), as flat colours close to their textures.
     "Env_Plaster": ((0.80, 0.79, 0.74), 0.9, None),
     "Env_PlasterBase": ((0.30, 0.35, 0.40), 0.9, None),
@@ -292,6 +302,40 @@ def fetch_fbx(name: str, cache: Path) -> Path:
     return path
 
 
+def import_asset(
+    asset: str, parent: bpy.types.Object, xy_m: tuple[float, float], cache: Path, yaw_deg: float = 0.0
+) -> None:
+    """Import a TractorVR asset (its Quest variant) under `parent`, placed in model metres.
+
+    Args:
+        asset: FBX name, e.g. "Barn".
+        parent: the site's empty (site_root).
+        xy_m: where the asset's origin goes, model metres.
+        cache: folder for the downloaded FBXs.
+        yaw_deg: extra turn about z, degrees.
+    """
+    holder = bpy.data.objects.new(f"Asset_{asset}", None)
+    bpy.context.collection.objects.link(holder)
+    holder.parent, holder.location = parent, (*xy_m, 0)
+    # TractorVR's FBX export maps Blender (x, y) to Unity (-x, -y): turn back 180 degrees (checked on the barn).
+    holder.rotation_euler.z = math.pi + math.radians(yaw_deg)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=str(fetch_fbx(asset, cache)))
+    new = set(bpy.data.objects) - before
+    # Each FBX holds a PC (_Full) and a Quest (_Light) variant: keep the light one. Remove whole _Full subtrees
+    # first, so no child is left behind unparented (its metre-space transform would then be read as km).
+    full = {o for o in new if "_Full" in o.name}
+    full |= {c for o in full for c in o.children_recursive}
+    for ob in full:
+        bpy.data.objects.remove(ob)
+    for ob in new - full:
+        if ob.parent is None:
+            ob.parent = holder
+        if ob.type == "MESH":
+            for slot in ob.material_slots:
+                slot.material = material(slot.material.name if slot.material else FALLBACK)
+
+
 def build_homestead(
     terrain: bpy.types.Object, spot: tuple[float, float], size_km: tuple[float, float], cache: Path
 ) -> None:
@@ -305,26 +349,7 @@ def build_homestead(
     """
     root = site_root("LM_homestead", terrain, *spot, size_km)  # on its flat pad (gen_island.PADS)
     for asset, x, y in sites.FARM:
-        holder = bpy.data.objects.new(f"Farm_{asset}", None)
-        bpy.context.collection.objects.link(holder)
-        holder.parent, holder.location = root, (x, y, 0)
-        # TractorVR's FBX export maps Blender (x, y) to Unity (-x, -y): turn back 180 degrees (checked on the barn).
-        holder.rotation_euler.z = math.pi
-        before = set(bpy.data.objects)
-        bpy.ops.import_scene.fbx(filepath=str(fetch_fbx(asset, cache)))
-        new = set(bpy.data.objects) - before
-        # Each FBX holds a PC (_Full) and a Quest (_Light) variant: keep the light one. Remove whole _Full subtrees
-        # first, so no child is left behind unparented (its metre-space transform would then be read as km).
-        full = {o for o in new if "_Full" in o.name}
-        full |= {c for o in full for c in o.children_recursive}
-        for ob in full:
-            bpy.data.objects.remove(ob)
-        for ob in new - full:
-            if ob.parent is None:
-                ob.parent = holder
-            if ob.type == "MESH":
-                for slot in ob.material_slots:
-                    slot.material = material(slot.material.name if slot.material else FALLBACK)
+        import_asset(asset, root, (x, y), cache)
 
     # The yard slab, then the field: dark soil with lighter ridges, each ridge an east-west strip.
     x0, y0, x1, y1 = sites.YARD
@@ -513,13 +538,143 @@ def build_bridges(terrain: bpy.types.Object, bridges: list[dict], size_km: tuple
             part(root, "box", (px, py, -3.0), (1.6, 4.4, 6.0), "StoneDark", yaw_deg=b["yaw_deg"])
 
 
-def build_all(terrain: bpy.types.Object, meta: dict, cache: Path) -> None:
+def build_harbor(
+    terrain: bpy.types.Object, spot: tuple[float, float], size_km: tuple[float, float], sea_km: float
+) -> None:
+    """Contact: a quay on the harbour basin, a pier, two boats (one leaving under sail), a breakwater ending in a
+    lighthouse, and the harbour master's house with its flag.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Harbor.
+        size_km: (width, height) of the ground, km.
+        sea_km: displaced height of sea level, km (there is no water surface: boats float at this height).
+    """
+    root = site_root("LM_harbor", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
+    root.rotation_euler.z = math.radians(sites.HARBOR_SEA_YAW_DEG)  # x out to sea (sites.py)
+    sea = (sea_km - root.location.z) / sites.KM_PER_M  # sea level in the site's model metres
+    deep = sea - 30.0  # below the basin floor (up to ~24 model m down): footings reach it
+
+    def slab(rect: sites.Rect, top: float, mat: str) -> None:
+        """A block from below the sea floor up to `top` (model metres) over `rect`."""
+        x0, y0, x1, y1 = rect
+        part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, (top + deep) / 2), (x1 - x0, y1 - y0, top - deep), mat)
+
+    slab(sites.HARBOR_QUAY, 0.3, "StoneDark")
+    # Pier: a timber deck on posts, a little above the water.
+    x0, y0, x1, y1 = sites.HARBOR_PIER
+    part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, sea + 1.2), (x1 - x0, y1 - y0, 0.4), "Env_Boards")
+    for px in range(int(x0) + 2, int(x1), 5):
+        for py in (y0 + 0.4, y1 - 0.4):
+            part(root, "cyl", (px, py, (sea + 1.0 + deep) / 2), (0.4, 0.4, sea + 1.0 - deep), "Env_Timber", verts=6)
+    # Breakwater: rubble blocks along its line; the lighthouse at the end.
+    for (ax, ay), (bx, by) in pairwise(sites.HARBOR_BREAKWATER):
+        length = math.hypot(bx - ax, by - ay)
+        yaw = math.degrees(math.atan2(by - ay, bx - ax))
+        mid = ((ax + bx) / 2, (ay + by) / 2, (sea + 1.5 + deep) / 2)
+        part(root, "box", mid, (length + 4.0, 5.0, sea + 1.5 - deep), "StoneDark", yaw_deg=yaw)
+    lx, ly = sites.HARBOR_LIGHTHOUSE_M
+    part(root, "cyl", (lx, ly, (sea + 2.0 + deep) / 2), (8.0, 8.0, sea + 2.0 - deep), "StoneDark", verts=12)
+    base, tower_h = sea + 2.0, 20.0
+    part(root, "cyl", (lx, ly, base + tower_h / 2), (4.4, 4.4, tower_h), "LighthouseWhite", verts=16)
+    for k in range(3):  # red bands
+        part(root, "cyl", (lx, ly, base + 3.0 + k * 6.0), (4.6, 4.6, 2.4), "RedPaint", verts=16)
+    part(root, "cyl", (lx, ly, base + tower_h + 1.4), (3.2, 3.2, 2.8), "Lit_Lighthouse", verts=12)
+    part(root, "cone", (lx, ly, base + tower_h + 3.6), (4.0, 4.0, 1.6), "RedPaint", verts=12)
+    # Harbour master's house, its flag, and the warehouses on the quay.
+    x0, y0, x1, y1 = sites.HARBOR_HOUSE
+    part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, 2.5), (x1 - x0, y1 - y0, 5.0), "Env_Plaster")
+    gable(root, ((x0 + x1) / 2, (y0 + y1) / 2, 5.0), x1 - x0 + 0.8, y1 - y0 + 0.8, 3.5, "Env_RoofTiles")
+    for wx in (x0 + 2.0, (x0 + x1) / 2, x1 - 2.0):  # the master's windows face the quay (south side of the frame)
+        part(root, "box", (wx, y0 - 0.05, 2.8), (1.1, 0.2, 1.4), "Lit_Window")
+    fx, fy = sites.HARBOR_FLAG_M
+    part(root, "cyl", (fx, fy, 6.0), (0.3, 0.3, 12.0), "Env_Timber", verts=6)
+    part(root, "box", (fx + 1.8, fy, 10.6), (3.4, 0.12, 2.0), "Flag")
+    for x0, y0, x1, y1 in sites.HARBOR_WAREHOUSES:
+        part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, 2.8), (x1 - x0, y1 - y0, 5.6), "Env_Boards")
+        gable(root, ((x0 + x1) / 2, (y0 + y1) / 2, 5.6), x1 - x0 + 0.6, y1 - y0 + 0.6, 2.6, "Env_RoofTiles")
+    # Boats, floating at sea level: a hull and a mast; the one leaving has its sail set.
+    for bx, by, heading, sailing in sites.HARBOR_BOATS:
+        part(root, "box", (bx, by, sea + 0.5), (9.0, 3.0, 1.6), "Hull", yaw_deg=heading)
+        part(root, "box", (bx - 1.5 * math.cos(math.radians(heading)), by - 1.5 * math.sin(math.radians(heading)),
+                           sea + 1.8), (2.6, 2.0, 1.2), "Env_Boards", yaw_deg=heading)  # fmt: skip
+        part(root, "cyl", (bx, by, sea + 5.5), (0.25, 0.25, 9.0), "Env_Timber", verts=6)
+        if sailing:
+            part(root, "box", (bx, by, sea + 5.8), (5.0, 0.15, 7.0), "Sail", yaw_deg=heading)
+
+
+def build_village(
+    terrain: bpy.types.Object, spot: tuple[float, float], road: list, size_km: tuple[float, float]
+) -> None:
+    """Sapi-Foglalo: a street village with a four-storey hall whose windows are booked (lit) or free.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Village.
+        road: the Village road's waypoints (heightmap.json "roads"); its last leg sets the street's direction.
+        size_km: (width, height) of the ground, km.
+    """
+    root = site_root("LM_village", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
+    root.rotation_euler.z = math.radians(sites.leg_yaw(road[-2], road[-1], *size_km))  # x along the street
+    # The street: packed earth along the S-bend, in short straight pieces.
+    step = 4.0
+    x = -sites.STREET_HALF_M - 6.0
+    while x < sites.STREET_HALF_M + 6.0:
+        y0, y1 = sites.street_y(x), sites.street_y(x + step)
+        yaw = math.degrees(math.atan2(y1 - y0, step))
+        part(root, "box", (x + step / 2, (y0 + y1) / 2, -0.1), (step + 0.6, 6.0, 0.5), "Street", yaw_deg=yaw)
+        x += step
+    # Houses, gable ends to the street: white walls, red roofs (the Mezőség village of TractorVR's village.py).
+    w, d = sites.VILLAGE_HOUSE_M
+    for i, (hx, hy, yaw) in enumerate(sites.village_houses()):
+        part(root, "box", (hx, hy, 1.8), (d, w, 3.6), ("Env_PlasterVillage", "Env_Plaster")[i % 2], yaw_deg=yaw)
+        gable(root, (hx, hy, 3.6), d + 0.6, w + 0.8, 3.4, "Env_RoofTiles", yaw_deg=yaw)
+    # The hall's yard and the team's three houses round it.
+    x0, y0, x1, y1 = sites.HALL_YARD
+    part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, 0.0), (x1 - x0, y1 - y0, 0.4), "Paving")
+    for hx, hy, yaw in sites.YARD_HOUSES:
+        part(root, "box", (hx, hy, 1.8), (d, w, 3.6), "Env_PlasterHouse", yaw_deg=yaw)
+        gable(root, (hx, hy, 3.6), d + 0.6, w + 0.8, 3.4, "Env_RoofTiles", yaw_deg=yaw)
+    # The hall: four storeys, a steep dark roof, and a grid of windows on both long sides, booked or free.
+    x0, y0, x1, y1 = sites.HALL_RECT
+    hx, hy, hl, hw = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    height = sites.HALL_FLOORS * sites.HALL_FLOOR_M
+    part(root, "box", (hx, hy, height / 2), (hl, hw, height), "Env_PlasterHouse")
+    gable(root, (hx, hy, height), hl + 1.0, hw + 1.0, 6.0, "Slate")
+    booked = iter(sites.bookings())
+    n = sites.HALL_WINDOWS_PER_FLOOR
+    for side_y in (y1 + 0.05, y0 - 0.05):  # street side first
+        for floor in range(sites.HALL_FLOORS):
+            z = (floor + 0.55) * sites.HALL_FLOOR_M
+            for k in range(n):
+                wx = x0 + hl * (k + 0.5) / n
+                part(root, "box", (wx, side_y, z), (1.3, 0.2, 1.7), "Lit_Window" if next(booked) else "Glass")
+
+
+def build_harvest(
+    terrain: bpy.types.Object, spot: tuple[float, float], size_km: tuple[float, float], cache: Path
+) -> None:
+    """AgriCulture CNN: the sim's haystacks and a bale stack at the landmark; the fields are in the terrain.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Harvest Fields.
+        size_km: (width, height) of the ground, km.
+        cache: folder for the downloaded FBXs.
+    """
+    root = site_root("LM_harvest", terrain, *spot, size_km, half_m=10.0)  # the plain is flat; settle anyway
+    for asset, x, y, yaw in sites.HAY:
+        import_asset(asset, root, (x, y), cache, yaw_deg=yaw)
+
+
+def build_all(terrain: bpy.types.Object, meta: dict, cache: Path, sea_km: float) -> None:
     """Build every modelled landmark at its spot in heightmap.json.
 
     Args:
         terrain: the displaced terrain object.
         meta: contents of heightmap.json (ground size, landmark spots, roads, bridges).
         cache: folder for downloaded assets (git-ignored tiles-src/).
+        sea_km: displaced height of sea level, km (the boats float at it).
     """
     size_km = (meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000)
     spot = {name: (lm["x"], lm["y"]) for name, lm in meta["landmarks"].items()}
@@ -528,3 +683,6 @@ def build_all(terrain: bpy.types.Object, meta: dict, cache: Path) -> None:
     build_observatory(terrain, spot["observatory"], size_km)
     build_capital(terrain, spot["capital"], meta["roads"], size_km)
     build_bridges(terrain, meta["bridges"], size_km)
+    build_harbor(terrain, spot["harbor"], size_km, sea_km)
+    build_village(terrain, spot["village"], meta["roads"]["village"], size_km)
+    build_harvest(terrain, spot["harvest-fields"], size_km, cache)

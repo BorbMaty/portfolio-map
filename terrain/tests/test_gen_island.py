@@ -1,26 +1,36 @@
 """Tests for the fictional coast generator: reproducible, and each landmark gets the ground it needs."""
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 import gen_island
 import sites
+from framing import project
 from gen_island import (
+    FIELD_CELL,
+    FIELD_CROPS,
+    FIELDS_RADIUS,
     FORK,
     HEIGHT_PX,
     LANDMARKS,
     PADS,
+    PIXEL_M,
     RIVER,
     ROAD_MASK_SCALE,
     ROADS,
     WIDTH_PX,
     fbm,
+    field_mask,
     generate,
     polyline_distance,
     road_mask,
     to_uint16,
     water_crossings,
 )
+from sites import FIELD_CODE_STEP
 
 # Small grid keeps the tests fast; the layout is in fractions, so it holds at any size.
 W, H = 400, 300
@@ -155,6 +165,36 @@ def test_real_roads_cross_only_rivers():
     crossings = {name: water_crossings(generate(seed=21), points) for name, points in ROADS.items()}
     assert crossings["village"]
     assert all(c["span_m"] < 400 for cs in crossings.values() for c in cs)
+
+
+def test_field_mask_codes_crops_near_the_harvest_fields():
+    w, h = 800, 600
+    m = field_mask(w, h)
+    codes = set(np.unique(m).tolist())
+    assert codes == {0} | {k * FIELD_CODE_STEP for k in range(1, FIELD_CROPS + 1)}  # all 8 crops, nothing else
+    ys, xs = np.nonzero(m)
+    cx, cy = LANDMARKS["harvest-fields"]
+    d = np.hypot(xs / (w - 1) - cx, (ys / (h - 1) - cy) * h / w)
+    assert d.max() < FIELDS_RADIUS + FIELD_CELL  # whole parcels, centred within the radius
+    assert m[
+        round(cy * (h - 1)) - 40 : round(cy * (h - 1)) + 40, round(cx * (w - 1)) - 40 : round(cx * (w - 1)) + 40
+    ].any()
+
+
+def test_pins_match_regions_ts():
+    # The map pins (src/map/regions.ts) are the landmarks projected onto the render (scene.py, with the approved
+    # exaggeration 2.5 and tilt 25, ROADMAP 2.1). Any generator change that moves them must update regions.ts too.
+    elev = generate(seed=21)
+    _, lo, hi = to_uint16(elev)
+    rows, cols = elev.shape
+    w_km, h_km = cols * PIXEL_M / 1000, rows * PIXEL_M / 1000
+    relief_km = (hi - lo) / 1000 * 2.5
+    ts = (Path(__file__).resolve().parents[2] / "src" / "map" / "regions.ts").read_text()
+    for name, (x, y) in LANDMARKS.items():
+        z_km = (elev[round(y * (rows - 1)), round(x * (cols - 1))] - lo) / 1000 * 2.5
+        u, v = project(x, y, z_km, w_km, h_km, relief_km, 25.0)
+        pin = re.search(rf"id: '{name}'.*?x: ([0-9.]+), y: ([0-9.]+)", ts)
+        assert (round(u, 3), round(v, 3)) == (float(pin[1]), float(pin[2])), name
 
 
 def test_polyline_distance():

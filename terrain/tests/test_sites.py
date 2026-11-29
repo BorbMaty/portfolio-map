@@ -127,3 +127,52 @@ def test_observatory_parts_stand_on_the_terrace_clear_of_the_drum():
 def test_beacon_steps_must_fit_on_the_road():
     with pytest.raises(ValueError):
         beacon_spots([(0.5, 0.5), (0.51, 0.5)], WIDTH_KM, HEIGHT_KM)  # a 0.64 km road: the 1.2 km step is off its end
+
+
+def test_harbor_buildings_on_land_and_its_waterfront_in_the_water(elev):
+    spot = LANDMARKS["harbor"]
+
+    def elevation(xy_m):
+        x, y = sites.harbor_to_frac(spot, xy_m, WIDTH_KM, HEIGHT_KM)
+        return elev[round(y * (HEIGHT_PX - 1)), round(x * (WIDTH_PX - 1))]
+
+    for x0, y0, x1, y1 in [sites.HARBOR_HOUSE, *sites.HARBOR_WAREHOUSES]:
+        assert all(elevation(c) > 0 for c in [(x0, y0), (x0, y1), (x1, y0), (x1, y1)])
+    x0, y0, x1, y1 = sites.HARBOR_PIER
+    wet = [(sites.HARBOR_QUAY[2], 0.0), (x1, (y0 + y1) / 2), sites.HARBOR_LIGHTHOUSE_M, *sites.HARBOR_BREAKWATER[1:]]
+    wet += [(bx, by) for bx, by, _, _ in sites.HARBOR_BOATS]
+    assert all(elevation(xy) < 0 for xy in wet)
+
+
+def test_harbor_frame_points_out_to_sea():
+    # One step out along the frame's x moves along HARBOR_SEA_YAW_DEG (south-west here: west and south).
+    x0, y0 = LANDMARKS["harbor"]
+    x1, y1 = sites.harbor_to_frac((x0, y0), (100.0, 0.0), WIDTH_KM, HEIGHT_KM)
+    assert x1 < x0 and y1 > y0  # heightmap y runs south
+    assert np.hypot((x1 - x0) * WIDTH_KM, (y1 - y0) * HEIGHT_KM) == pytest.approx(100.0 * KM_PER_M)
+
+
+def test_village_houses_keep_clear_of_each_other_the_street_and_the_hall():
+    town = sites.village_houses()
+    w, d = sites.VILLAGE_HOUSE_M
+    assert len(town) > 12
+    for x, y, _ in town:
+        assert abs(y - sites.street_y(x)) - d / 2 >= 2.0  # the street (6 m wide) stays open
+        hx0, hy0, hx1, hy1 = sites.HALL_YARD[0], sites.HALL_RECT[1], sites.HALL_YARD[2], sites.HALL_YARD[3]
+        assert not (hx0 - w / 2 < x < hx1 + w / 2 and hy0 - d / 2 < y < hy1 + d / 2)  # off the hall and its yard
+    # Along each side, neighbours stand a step apart, wider than a house.
+    for side in (1, -1):
+        xs = sorted(x for x, y, _ in town if (y - sites.street_y(x)) * side > 0)
+        assert all(b - a >= w + 1.0 for a, b in pairwise(xs))
+
+
+def test_bookings_are_fixed_and_mixed():
+    b = sites.bookings()
+    assert b == sites.bookings()
+    assert len(b) == sites.HALL_FLOORS * sites.HALL_WINDOWS_PER_FLOOR * 2
+    assert 0.3 < sum(b) / len(b) < 0.8  # some rooms booked, some free
+
+
+def test_leg_yaw_directions():
+    assert sites.leg_yaw((0.5, 0.5), (0.6, 0.5), WIDTH_KM, HEIGHT_KM) == pytest.approx(0)  # east
+    assert sites.leg_yaw((0.5, 0.5), (0.5, 0.4), WIDTH_KM, HEIGHT_KM) == pytest.approx(90)  # north (y runs south)

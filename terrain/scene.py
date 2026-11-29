@@ -26,6 +26,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import landmarks
 from framing import frame_size, project
+from sites import FIELD_CODE_STEP
 
 SRC = Path(__file__).resolve().parents[1] / "tiles-src"
 
@@ -169,6 +170,39 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
     links.new(rock_on_land.outputs[0], rocky.inputs["Factor"])
     links.new(band.outputs["Color"], rocky.inputs["A"])
 
+    # Harvest Fields (gen_island.py fields.png): each code band is one crop's colour. Closest interpolation, so
+    # neighbouring codes never blend into a crop that is not there; a constant ramp maps each band to its colour.
+    field_tex = nodes.new("ShaderNodeTexImage")
+    field_tex.image = bpy.data.images.load(str(SRC / "fields.png"))
+    field_tex.image.colorspace_settings.name = "Non-Color"
+    field_tex.interpolation = "Closest"
+    crops = nodes.new("ShaderNodeValToRGB")
+    crops.color_ramp.interpolation = "CONSTANT"
+    # Linear RGB, so about half the sRGB value they look like: brighter values read as a pastel quilt.
+    crop_colours = [  # ripe wheat, barley, maize, sunflower, rapeseed, potato, fresh ploughing, clover
+        (0.30, 0.22, 0.07), (0.33, 0.28, 0.15), (0.13, 0.18, 0.04), (0.30, 0.22, 0.02),
+        (0.36, 0.32, 0.03), (0.06, 0.12, 0.03), (0.12, 0.07, 0.04), (0.08, 0.17, 0.05),
+    ]  # fmt: skip
+    els = crops.color_ramp.elements
+    els[0].position, els[0].color = 0.0, (0, 0, 0, 1)
+    els[1].position, els[1].color = (FIELD_CODE_STEP * 1 - FIELD_CODE_STEP / 2) / 255, (*crop_colours[0], 1)
+    for k, c in enumerate(crop_colours[1:], start=2):
+        els.new((FIELD_CODE_STEP * k - FIELD_CODE_STEP / 2) / 255).color = (*c, 1)
+    links.new(field_tex.outputs["Color"], crops.inputs["Fac"])
+    in_field = nodes.new("ShaderNodeMath")  # 1 where a crop code is set and on land
+    in_field.operation = "GREATER_THAN"
+    in_field.inputs[1].default_value = 0.5 * FIELD_CODE_STEP / 255
+    links.new(field_tex.outputs["Color"], in_field.inputs[0])
+    field_on_land = nodes.new("ShaderNodeMath")
+    field_on_land.operation = "MULTIPLY"
+    links.new(in_field.outputs[0], field_on_land.inputs[0])
+    links.new(is_land.outputs[0], field_on_land.inputs[1])
+    fields = nodes.new("ShaderNodeMix")
+    fields.data_type = "RGBA"
+    links.new(field_on_land.outputs[0], fields.inputs["Factor"])
+    links.new(rocky.outputs["Result"], fields.inputs["A"])
+    links.new(crops.outputs["Color"], fields.inputs["B"])
+
     # Roads (gen_island.py roads.png, same UV layout as the heightmap): packed earth, on land only (the bridge models
     # carry them over the river).
     road_tex = nodes.new("ShaderNodeTexImage")
@@ -182,7 +216,7 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
     road.data_type = "RGBA"
     road.inputs["B"].default_value = (0.36, 0.28, 0.18, 1)
     links.new(road_on_land.outputs[0], road.inputs["Factor"])
-    links.new(rocky.outputs["Result"], road.inputs["A"])
+    links.new(fields.outputs["Result"], road.inputs["A"])
 
     land_or_sea = nodes.new("ShaderNodeMix")
     land_or_sea.data_type = "RGBA"
@@ -304,7 +338,7 @@ def main() -> None:
     frame_w, frame_h = add_camera(meta, relief_km, args.tilt)
     add_light()
     if not args.no_landmarks:
-        landmarks.build_all(terrain, meta, SRC / "assets")
+        landmarks.build_all(terrain, meta, SRC / "assets", displaced_km(meta["sea_level_m"]))
 
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
