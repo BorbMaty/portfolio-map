@@ -33,3 +33,7 @@ export const regions: Region[] = [
   { id: 'harbor', name: 'Harbor', href: '/#contact', x: 0.531, y: 0.791, zoom: 2 },
   { id: 'keep', name: "Warchief's Keep", x: 0.115, y: 0.745, zoom: 3 },
 ];
+
+/** sessionStorage key of the regions whose project pages were visited (written by ProjectPage.astro, read by the map's
+ * fog of war in MapIsland). Here, in plain data, so a project page can use it without loading the map's code. */
+export const VISITED_KEY = 'visited-regions';

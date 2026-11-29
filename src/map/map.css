@@ -20,47 +20,58 @@
 /* Fog of war (MapIsland): the fog takes its colour from the theme and its cloud pattern from /fog.webp (alpha),
    intersected with a soft round falloff per patch. Before the viewer runs it covers the preview (inset 0); after,
    OpenSeadragon positions it as an overlay over the whole image, so the percentages keep matching the map. */
-[data-theme='day'],
 :root {
   --fog: 238 232 218; /* parchment mist */
 }
 [data-theme='night'] {
   --fog: 96 108 128; /* moonlit haze: lighter than the night map, or it would hide nothing */
 }
+/* Without CSS masks (Chromium before 120) every patch would be a solid block and the edge fog a veil over the whole
+   map: no fog is the better fallback. */
 .map-fog {
-  position: absolute;
-  inset: 0;
-  pointer-events: none; /* clicks and drags reach the map and the landmark links */
+  display: none;
 }
-.map-fog > div {
-  position: absolute;
-  background: rgb(var(--fog));
-  mask-image: url('/fog.webp'), radial-gradient(closest-side, black 35%, transparent 100%);
-  mask-size: 100% 100%;
-  mask-composite: intersect;
-  transition: opacity 0.8s ease-out;
-}
-.map-fog .dense {
-  opacity: 0.95;
-}
-.map-fog .core {
-  mask-image: radial-gradient(closest-side, black 45%, transparent 80%);
-}
-.map-fog .mist {
-  opacity: 0.7;
-}
-.map-fog .cleared {
-  opacity: 0;
-}
-/* Unexplored edges: thick at the frame, gone well before the landmarks. */
-.map-fog .edge {
-  inset: 0;
-  mask-image: url('/fog.webp'), radial-gradient(farthest-side, transparent 82%, black 100%);
-  opacity: 0.85;
-}
-@media (prefers-reduced-motion: reduce) {
+@supports (mask-composite: intersect) {
+  .map-fog {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none; /* clicks and drags reach the map and the landmark links */
+  }
   .map-fog > div {
-    transition: none;
+    position: absolute;
+    background: rgb(var(--fog));
+    mask-image: url('/fog.webp'), radial-gradient(closest-side, black 35%, transparent 100%);
+    mask-size: 100% 100%;
+    mask-composite: intersect;
+    transition: opacity 0.8s ease-out;
+  }
+  /* Dense = a core and a 1.6x wider cloud over it (MapIsland). Cover at the Harvest Fields rim (67 % of the core's
+     radius, 42 % of the cloud's): core ~0.66, cloud >= 0.35 even in its thinnest rifts, so >= ~78 % together, solid
+     further in. A core solid out to the rim covers fully but reads as a glowing disc, not fog. */
+  .map-fog .dense {
+    opacity: 1;
+    mask-image: url('/fog.webp'), radial-gradient(closest-side, black 50%, transparent 100%);
+  }
+  .map-fog .core {
+    mask-image: radial-gradient(closest-side, black 55%, transparent 90%);
+  }
+  .map-fog .mist {
+    opacity: 0.7;
+  }
+  .map-fog .cleared {
+    opacity: 0;
+  }
+  /* Unexplored edges: thick at the frame, gone well before the landmarks. */
+  .map-fog .edge {
+    inset: 0;
+    mask-image: url('/fog.webp'), radial-gradient(farthest-side, transparent 82%, black 100%);
+    opacity: 0.85;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .map-fog > div {
+      transition: none;
+    }
   }
 }
 /* The viewer and the landmark layer cover the preview exactly. */

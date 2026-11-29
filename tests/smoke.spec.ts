@@ -548,6 +548,31 @@ test('fog: visiting a project clears its mist for the session, and the fog follo
   await expect.poll(async () => (await patch.boundingBox())!.width).toBeGreaterThan(before * 1.3);
 });
 
+test('fog: each mist patch stays centred on its landmark, before and after zooming', async ({ page }) => {
+  await openLiveMap(page);
+  const id = mistRegions[0];
+  const name = regions.find((r) => r.id === id)!.name;
+  const centre = async (sel: string) => {
+    const b = (await page.locator(sel).first().boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const aligned = async () => {
+    const [fog, mark] = [await centre(`.map-fog [data-region="${id}"]`), await centre(`.map-landmarks li:has(a:text-is("${name}"))`)];
+    return Math.hypot(fog.x - mark.x, fog.y - mark.y);
+  };
+  expect(await aligned()).toBeLessThan(3);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForTimeout(1500); // the zoom animation (1.2 s)
+  expect(await aligned()).toBeLessThan(3);
+});
+
+test('fog: a stored visit list that is not a list never stops the map', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('visited-regions', '{}'));
+  await openLiveMap(page); // waits for the live, fully loaded map
+  await page.goto(`/projects/${published[0]}/`); // and the project page replaces it with a real list
+  expect(await page.evaluate(() => sessionStorage.getItem('visited-regions'))).toContain('[');
+});
+
 test('fog: clicks pass through, and reduced motion turns off the clearing fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openLiveMap(page);
