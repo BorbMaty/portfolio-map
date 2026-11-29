@@ -69,7 +69,7 @@ Status: `[x]` done · `[ ]` open.
 ## Phase 3 — polish and launch
 
 - [ ] **3.1** Landmark models + final terrain render + night render. Split 2026-11-29:
-  - [ ] **3.1a Landmarks**, modelled by script in Blender (`terrain/landmarks.py`, layouts in `terrain/sites.py`)
+  - [x] **3.1a Landmarks**, modelled by script in Blender (`terrain/landmarks.py`, layouts in `terrain/sites.py`)
     at the generated spots, ~20x diorama scale (decided 2026-11-29: a real-size barn would be 2x3 px). Each
     landmark symbolises its project; one draft render per landmark, approved by Mara.
     - [x] 3.1a-1 Homestead (TractorVR farmyard FBXs at a pinned commit, incl. the Székely gate; ploughed field) +
@@ -78,11 +78,14 @@ Status: `[x]` done · `[ ]` open.
       Drafts approved by Mara 2026-11-29. Changed in the drafts: the Watchtower got a timber gallery and a red
       pyramid roof (the plain stone tower was lost on the ridge at the fly-to zoom); the 9 pennants and the
       trailer were dropped (1-5 px on the map).
-    - [ ] 3.1a-2 Observatory (verdigris dome on the summit, orrery, ok/warning/fault lamps) + Capital (walled town,
+    - [x] 3.1a-2 Observatory (verdigris dome on the summit, orrery, ok/warning/fault lamps) + Capital (walled town,
       academy hall with clock tower, a gate per road). Roads from the Capital to the Watchtower, Homestead, Village
       and Harbor painted into the terrain (`roads.png`), with a bridge wherever one crosses water; the Watchtower
-      beacons now stand beside its road. Drafts approved by Mara 2026-11-29.
-    - [ ] 3.1a-3 Harbor + Village + Harvest Fields (crop strips in the terrain material, no model).
+      beacons now stand beside its road (PR #35). Drafts approved by Mara 2026-11-29.
+    - [x] 3.1a-3 Harbor (quay on a new harbour basin, pier, a boat leaving under sail, striped lighthouse) +
+      Village (street village; four-storey hall whose windows are booked or free) + Harvest Fields (strip-field
+      patchwork in 8 crop colours from `fields.png`, the sim's haystacks) (PR #36). Mara asked on 2026-11-29 to run
+      the rest of 3.1 without stopping for draft approvals; she reviews the result at the end.
     Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
   - [ ] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers.
   - [ ] **3.1c** Dusk/night render (the `Lit_*` materials switched on) and night tiles for the night theme.
