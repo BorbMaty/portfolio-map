@@ -184,11 +184,7 @@ def gate_yaws(roads: dict[str, list], width_km: float, height_km: float) -> list
     Returns:
         Scene yaw of each road's first leg, degrees counter-clockwise from east, in the roads' order.
     """
-    yaws = []
-    for points in roads.values():
-        (x0, y0), (x1, y1) = points[0], points[1]
-        yaws.append(math.degrees(math.atan2(-(y1 - y0) * height_km, (x1 - x0) * width_km)))  # map y runs south
-    return yaws
+    return [leg_yaw(points[0], points[1], width_km, height_km) for points in roads.values()]
 
 
 def angle_gap_deg(a: float, b: float) -> float:
@@ -233,6 +229,136 @@ def houses(gates_deg: list[float], seed: int = 7) -> list[tuple[float, float, fl
     return out
 
 
+# --- Harbor: Contact -----------------------------------------------------------------------------------------------
+# Reaching out: messages leave from here. A stone quay on the harbour basin with a timber pier, one boat moored and
+# one under sail heading out, a breakwater ending in a lighthouse (its lamp lit at night), and the harbour master's
+# house with its flag. Laid out in a frame turned toward the water: x runs out to sea along HARBOR_SEA_YAW_DEG (the
+# bearing of the nearest water from the landmark, measured on the seed-21 map), y to its left.
+HARBOR_SEA_YAW_DEG = -137.0
+HARBOR_QUAY: Rect = (-12.0, -14.0, 38.0, 14.0)  # runs out past the shore (~35 m) into the basin
+HARBOR_PIER: Rect = (38.0, -8.0, 62.0, -4.0)  # timber deck on posts
+HARBOR_HOUSE: Rect = (-10.5, 4.0, -1.5, 12.0)  # the harbour master's house
+HARBOR_FLAG_M = (1.0, 12.0)  # flagpole beside it
+HARBOR_WAREHOUSES: list[Rect] = [(-1.0, -12.5, 17.0, -5.5), (8.0, 6.0, 20.0, 12.0)]
+# (x, y, heading in the harbour frame in degrees, sailing): moored at the pier, and one leaving under sail.
+HARBOR_BOATS = [(52.0, -11.5, 0.0, False), (84.0, 4.0, 10.0, True)]
+HARBOR_BREAKWATER = [(38.0, 14.0), (56.0, 22.0), (74.0, 26.0)]  # rubble arm from the quay's corner
+HARBOR_LIGHTHOUSE_M = (77.0, 27.0)
+HARBOR_FOOTING_M = 30.0  # quay, pier posts, breakwater and lighthouse reach this far below sea level, model metres
+
+
+def harbor_to_frac(
+    spot: tuple[float, float], xy_m: tuple[float, float], width_km: float, height_km: float
+) -> tuple[float, float]:
+    """Heightmap position of a point given in the Harbor's frame.
+
+    Args:
+        spot: (x, y) heightmap fractions of the Harbor (x east, y south).
+        xy_m: point in the harbour frame (x out to sea, y to its left), model metres.
+        width_km, height_km: ground size of the map, km.
+
+    Returns:
+        (x, y) heightmap fractions.
+    """
+    t = math.radians(HARBOR_SEA_YAW_DEG)
+    x_m, y_m = xy_m
+    east_km = (x_m * math.cos(t) - y_m * math.sin(t)) * KM_PER_M
+    north_km = (x_m * math.sin(t) + y_m * math.cos(t)) * KM_PER_M
+    return spot[0] + east_km / width_km, spot[1] - north_km / height_km
+
+
+# --- Village: Sapi-Foglalo ------------------------------------------------------------------------------------------
+# Booking rooms in one building: a Mezőség village along a winding street (the Village road running on through it),
+# dominated by a four-storey hall (the app's four floor plans) whose windows are booked (lit at night) or free (dark),
+# with three houses round its yard (the team of three). Frame: x along the street (the road's arrival direction),
+# y to its left.
+STREET_SWAY_M, STREET_WAVE_M = 4.0, 25.0  # the street's S-bend: y = sway * sin(x / wave)
+STREET_HALF_M = 46.0  # houses from -46 to +46 m along the street
+VILLAGE_HOUSE_STEP_M = 11.5
+VILLAGE_HOUSE_M = (6.5, 10.0)  # width along the street, depth (gable end to the street)
+VILLAGE_HOUSE_SET_M = 9.0  # street centre to house centre
+HALL_RECT: Rect = (-12.0, -27.0, 12.0, -15.0)  # south of the street (right-hand side): its long face to the street
+HALL_FLOORS, HALL_FLOOR_M = 4, 3.6
+HALL_WINDOWS_PER_FLOOR = 8  # on each long side
+HALL_YARD: Rect = (-12.0, -14.0, 12.0, -5.0)
+HALL_CLEAR_M = 24.0  # no street houses on the hall's side within this distance along the street
+YARD_HOUSES = [(-19.0, -20.0, 90.0), (19.0, -20.0, 90.0), (0.0, -36.0, 0.0)]  # (x, y, yaw): the team of three
+
+
+def street_y(x_m: float) -> float:
+    """The street's centre line across the village.
+
+    Args:
+        x_m: position along the street, model metres (village frame).
+
+    Returns:
+        The street centre's y at x_m, model metres.
+    """
+    return STREET_SWAY_M * math.sin(x_m / STREET_WAVE_M)
+
+
+def village_houses() -> list[tuple[float, float, float]]:
+    """Houses along both sides of the street, gable ends to it, leaving the hall's side clear around the hall.
+
+    Returns:
+        (x, y, yaw_deg) per house in the village frame: centre in model metres; the house's depth (and ridge) along
+        yaw_deg, its gable end facing the street.
+    """
+    out = []
+    n = int(2 * STREET_HALF_M // VILLAGE_HOUSE_STEP_M)
+    for i in range(n + 1):
+        x = -STREET_HALF_M + i * VILLAGE_HOUSE_STEP_M
+        slope = math.degrees(math.atan(STREET_SWAY_M / STREET_WAVE_M * math.cos(x / STREET_WAVE_M)))
+        for side in (1, -1):
+            if side == -1 and abs(x) < HALL_CLEAR_M:
+                continue
+            out.append((x, street_y(x) + side * VILLAGE_HOUSE_SET_M, slope + 90))
+    return out
+
+
+def bookings(seed: int = 4) -> list[bool]:
+    """Which of the hall's windows are booked (lit at night): one per window, in build_village's order: per long
+    side (street side first), then floor (ground floor first), then window along x.
+
+    Args:
+        seed: fixed, so the night render shows the same bookings every time.
+
+    Returns:
+        HALL_FLOORS * HALL_WINDOWS_PER_FLOOR * 2 flags; True = booked.
+    """
+    rng = random.Random(seed)
+    return [rng.random() < 0.55 for _ in range(HALL_FLOORS * HALL_WINDOWS_PER_FLOOR * 2)]
+
+
+# Crop k (1-8) is stored as k * FIELD_CODE_STEP in fields.png (gen_island.field_mask); scene.py's colour ramp reads
+# the bands back. Here, not in gen_island, because Blender's Python (scene.py) cannot import gen_island (PIL).
+FIELD_CODE_STEP = 28
+
+# --- Harvest Fields: AgriCulture CNN ----------------------------------------------------------------------------------
+# The field patchwork is painted into the terrain (gen_island.field_mask); at the landmark itself, the sim's haystacks
+# and a bale stack (TractorVR's Haystack and BaleStack FBXs): (asset, x, y, yaw) in model metres.
+HAY: list[tuple[str, float, float, float]] = [
+    ("Haystack", -6.0, 4.0, 0.0),
+    ("Haystack", 2.0, 9.0, 30.0),
+    ("Haystack", 9.0, 2.0, 60.0),
+    ("Haystack", 3.0, -6.0, 15.0),
+    ("BaleStack", -8.0, -7.0, 20.0),
+]
+
+
+def leg_yaw(p0: tuple[float, float], p1: tuple[float, float], width_km: float, height_km: float) -> float:
+    """Scene direction from one heightmap point to another.
+
+    Args:
+        p0, p1: (x, y) heightmap fractions (x east, y south).
+        width_km, height_km: ground size of the map, km (fractions are not square).
+
+    Returns:
+        Direction from p0 to p1, degrees counter-clockwise from east (scene y north).
+    """
+    return math.degrees(math.atan2(-(p1[1] - p0[1]) * height_km, (p1[0] - p0[0]) * width_km))  # map y runs south
+
+
 # --- All sites -------------------------------------------------------------------------------------------------------
 
 
@@ -255,4 +381,13 @@ REACH_M: dict[str, float] = {
     "watchtower": reach_m(TOWER_FOOTPRINT),
     "capital": WALL_RADIUS_M + GATE_TOWER_M / 2 * math.sqrt(2),
     "observatory": TERRACE_RADIUS_M,
+    "village": max(
+        math.hypot(
+            STREET_HALF_M + VILLAGE_HOUSE_M[1] / 2, STREET_SWAY_M + VILLAGE_HOUSE_SET_M + VILLAGE_HOUSE_M[1] / 2
+        ),
+        reach_m([HALL_RECT]) + 2.0,
+        max(math.hypot(x, y) for x, y, _ in YARD_HOUSES) + VILLAGE_HOUSE_M[1] / 2,
+    ),
+    # The Harbor's buildings only: the quay, pier and breakwater run on into the water, which no pad flattens.
+    "harbor": reach_m([HARBOR_HOUSE, *HARBOR_WAREHOUSES]),
 }

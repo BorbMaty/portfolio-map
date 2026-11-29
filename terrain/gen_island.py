@@ -8,6 +8,7 @@ that forks at the Capital and reaches the sea through the bay.
 Writes to tiles-src/ (git-ignored):
   - heightmap.png   16-bit greyscale, 0 = lowest point, 65535 = highest
   - roads.png       8-bit road mask (255 = road) at ROAD_MASK_SCALE x the heightmap size, for the terrain material
+  - fields.png      8-bit crop map of the Harvest Fields (0 = none, else crop k as k * FIELD_CODE_STEP), same size
   - heightmap.json  ground size, elevation range, sea level, landmark spots and bridge spots, read by scene.py
 
 Usage: uv run --project terrain terrain/gen_island.py [--seed 7]
@@ -23,6 +24,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from sites import FIELD_CODE_STEP
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +63,14 @@ PADS: dict[str, tuple[float, float]] = {  # (inner radius, blend)
     "watchtower": (0.004, 3.0),
     "capital": (0.014, 1.5),
     "observatory": (0.0052, 0.6),
+    # The Village's street and houses reach 1.08 km (0.018 = 1.15 km). The Harbor's buildings on the quay reach
+    # 0.47 km (0.009 = 0.58 km); the quay, pier and breakwater run on into the basin, which no pad touches.
+    "village": (0.018, 1.2),
+    "harbor": (0.009, 1.0),
 }
+
+# Centre of the harbour basin (generate): south-west of the Harbor, between it and the bay.
+HARBOR_BASIN = (0.517, 0.768)
 
 # River: two branches meet at the fork beside the Capital, then one course runs south into the bay.
 FORK = (0.50, 0.50)
@@ -81,6 +91,19 @@ ROADS: dict[str, list[tuple[float, float]]] = {
     "harbor": [LANDMARKS["capital"], (0.535, 0.65), LANDMARKS["harbor"]],
     "village": [LANDMARKS["capital"], (0.44, 0.56), (0.36, 0.45), LANDMARKS["village"]],
 }
+# Harvest Fields (AgriCulture CNN): a patchwork of long strip fields, as on Transylvanian farmland, in 8 crop colours
+# (one per detected class) around the landmark. Square parcels, each ploughed in strips one way or the other; a grass
+# margin (hedgerow, field path) between parcels and a thin one between strips. Fractions of the map width.
+FIELDS_RADIUS = 0.05  # parcels whose centre lies within 3.2 km of the landmark
+FIELD_CELL = 0.011  # parcel side: 0.70 km
+FIELD_STRIP = 0.0026  # strip width: 166 m, ~4 per parcel: narrower strips read as candy stripes and alias
+FIELD_MARGIN = 0.0004  # grass between parcels: 26 m
+FIELD_CROPS = 8
+# The parcel grid is turned and gently bent (two sine waves), so the patchwork follows the land instead of the map's
+# axes: a straight, axis-aligned grid read as a quilt, not as farmland.
+FIELD_ANGLE_DEG = 17.0
+FIELD_BEND = 0.25  # amplitude of the bend, in parcel sides
+
 ROAD_HALF_WIDTH_M = 25.0  # a 50 m band: ~6 px at 8192, like the 20x diorama buildings, not a true 5 m lane
 ROAD_MASK_SCALE = 2  # roads.png is 2x the heightmap (20 m/px): at 40 m/px a road would be a one-pixel smear
 
@@ -176,6 +199,9 @@ def generate(seed: int, width_px: int = WIDTH_PX, height_px: int = HEIGHT_PX) ->
     land = np.minimum((x - 0.13) / 0.2, (0.86 - y) / 0.2) + (fbm(shape, 4, 5, rng) - 0.5) * 1.4
     land += (fbm(shape, 24, 4, rng) - 0.5) * 0.6  # fine noise: coves and headlands along the shore
     land -= 2.2 * gaussian(x, y, 0.47, 0.86, 0.075, aspect)  # the Harbor's bay, cut into the south coast
+    # Harbour basin: an arm of the bay reaching up to the quay, so the Harbor's pier and lighthouse stand in water
+    # (the bay alone stops ~2 km short). The solid ground at the Harbor itself (below) keeps its quay dry.
+    land -= 2.0 * gaussian(x, y, *HARBOR_BASIN, 0.014, aspect)
     # Solid ground under every landmark: 1.5 outweighs the coast noise (at most about 1), so no seed puts a town
     # in the sea. `dry` (a tighter patch) later keeps the river channel off the landmark itself.
     dry = np.zeros(shape)
@@ -258,6 +284,43 @@ def road_mask(width_px: int, height_px: int) -> np.ndarray:
     return np.round(np.clip((1.5 * half - d) / (0.5 * half), 0, 1) * 255).astype(np.uint8)
 
 
+def field_mask(width_px: int, height_px: int) -> np.ndarray:
+    """Crop map of the Harvest Fields: which crop grows where, as a code per pixel.
+
+    Deterministic without the random generator (a hash of parcel and strip numbers), so adding it leaves the
+    terrain's noise, and so the map, unchanged.
+
+    Args:
+        width_px, height_px: mask size (the heightmap size times ROAD_MASK_SCALE).
+
+    Returns:
+        uint8 array (height_px, width_px): 0 = no field, else crop k (1..FIELD_CROPS) as k * FIELD_CODE_STEP.
+    """
+    aspect = height_px / width_px
+    y, x = np.mgrid[0:height_px, 0:width_px]
+    cx, cy = LANDMARKS["harvest-fields"]
+    x, y = x / (width_px - 1) - cx, (y / (height_px - 1) - cy) * aspect  # map-width units, from the landmark
+    # Turn the grid, then bend it.
+    t = np.radians(FIELD_ANGLE_DEG)
+    x, y = x * np.cos(t) - y * np.sin(t), x * np.sin(t) + y * np.cos(t)
+    x = x + FIELD_BEND * FIELD_CELL * np.sin(y / (2.3 * FIELD_CELL))
+    y = y + FIELD_BEND * FIELD_CELL * np.sin(x / (2.9 * FIELD_CELL))
+    ix, iy = np.floor(x / FIELD_CELL).astype(np.int64), np.floor(y / FIELD_CELL).astype(np.int64)
+    # Whole parcels near the landmark, so the patchwork's edge follows the parcel lines.
+    near = np.hypot((ix + 0.5) * FIELD_CELL, (iy + 0.5) * FIELD_CELL) < FIELDS_RADIUS
+    # Each parcel is ploughed along x or y (a hash bit); strips are numbered across that direction.
+    # Bit 5 of the hash: with odd multipliers the lowest bit is just ix ^ iy, which ploughs a checkerboard.
+    along_x = (((ix * 73856093) ^ (iy * 19349663)) >> 5) & 1
+    u = np.where(along_x == 1, y, x)
+    strip = np.floor(u / FIELD_STRIP).astype(np.int64)
+    crop = ((ix * 83492791) ^ (iy * 2654435761) ^ (strip * 97)) % FIELD_CROPS + 1
+    # Grass margins: near a parcel edge, or at the start of each strip.
+    fx, fy = x / FIELD_CELL - ix, y / FIELD_CELL - iy
+    edge = FIELD_MARGIN / FIELD_CELL
+    margin = (np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)) < edge) | (u / FIELD_STRIP - strip < 0.1)
+    return np.where(near & ~margin, crop * FIELD_CODE_STEP, 0).astype(np.uint8)
+
+
 def water_crossings(elev_m: np.ndarray, points: list[tuple[float, float]], step_m: float = 10.0) -> list[dict]:
     """Where a road crosses water (river channel or sea), as bridge spots.
 
@@ -321,6 +384,7 @@ def main() -> None:
     Image.fromarray(heightmap).save(OUT_DIR / "heightmap.png")  # uint16 array -> 16-bit greyscale PNG
     rows, cols = heightmap.shape
     Image.fromarray(road_mask(cols * ROAD_MASK_SCALE, rows * ROAD_MASK_SCALE)).save(OUT_DIR / "roads.png")
+    Image.fromarray(field_mask(cols * ROAD_MASK_SCALE, rows * ROAD_MASK_SCALE)).save(OUT_DIR / "fields.png")
 
     meta = {
         "seed": seed,
