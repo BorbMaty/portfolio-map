@@ -142,6 +142,10 @@ def test_harbor_buildings_on_land_and_its_waterfront_in_the_water(elev):
     wet = [(sites.HARBOR_QUAY[2], 0.0), (x1, (y0 + y1) / 2), sites.HARBOR_LIGHTHOUSE_M, *sites.HARBOR_BREAKWATER[1:]]
     wet += [(bx, by) for bx, by, _, _ in sites.HARBOR_BOATS]
     assert all(elevation(xy) < 0 for xy in wet)
+    # The footings reach the seabed: HARBOR_FOOTING_M model metres below sea level, in real metres of elevation
+    # (x DIORAMA to map metres, / 2.5 for the render's vertical exaggeration), keeps clear of the deepest point.
+    footing_real_m = sites.HARBOR_FOOTING_M * sites.DIORAMA / 2.5
+    assert all(elevation(xy) > -footing_real_m * 0.9 for xy in wet)
 
 
 def test_harbor_frame_points_out_to_sea():

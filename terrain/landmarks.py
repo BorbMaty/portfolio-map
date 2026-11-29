@@ -553,14 +553,12 @@ def build_harbor(
     root = site_root("LM_harbor", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
     root.rotation_euler.z = math.radians(sites.HARBOR_SEA_YAW_DEG)  # x out to sea (sites.py)
     sea = (sea_km - root.location.z) / sites.KM_PER_M  # sea level in the site's model metres
-    deep = sea - 30.0  # below the basin floor (up to ~24 model m down): footings reach it
-
-    def slab(rect: sites.Rect, top: float, mat: str) -> None:
-        """A block from below the sea floor up to `top` (model metres) over `rect`."""
-        x0, y0, x1, y1 = rect
-        part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, (top + deep) / 2), (x1 - x0, y1 - y0, top - deep), mat)
-
-    slab(sites.HARBOR_QUAY, 0.3, "StoneDark")
+    # Footings go down to here: below the basin floor (up to ~24 model m down; tests/test_sites.py checks the margin).
+    # shortcut: no water surface yet, so footings and boats stand over a painted seabed; 3.1b adds a sea-level plane.
+    deep = sea - sites.HARBOR_FOOTING_M
+    # The quay: a stone block from below the sea floor up to just above the ground.
+    x0, y0, x1, y1 = sites.HARBOR_QUAY
+    part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, (0.3 + deep) / 2), (x1 - x0, y1 - y0, 0.3 - deep), "StoneDark")
     # Pier: a timber deck on posts, a little above the water.
     x0, y0, x1, y1 = sites.HARBOR_PIER
     part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, sea + 1.2), (x1 - x0, y1 - y0, 0.4), "Env_Boards")
@@ -585,7 +583,7 @@ def build_harbor(
     x0, y0, x1, y1 = sites.HARBOR_HOUSE
     part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, 2.5), (x1 - x0, y1 - y0, 5.0), "Env_Plaster")
     gable(root, ((x0 + x1) / 2, (y0 + y1) / 2, 5.0), x1 - x0 + 0.8, y1 - y0 + 0.8, 3.5, "Env_RoofTiles")
-    for wx in (x0 + 2.0, (x0 + x1) / 2, x1 - 2.0):  # the master's windows face the quay (south side of the frame)
+    for wx in (x0 + 2.0, (x0 + x1) / 2, x1 - 2.0):  # the master's windows: on the frame's -y side, toward the pier
         part(root, "box", (wx, y0 - 0.05, 2.8), (1.1, 0.2, 1.4), "Lit_Window")
     fx, fy = sites.HARBOR_FLAG_M
     part(root, "cyl", (fx, fy, 6.0), (0.3, 0.3, 12.0), "Env_Timber", verts=6)

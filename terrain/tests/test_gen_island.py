@@ -10,6 +10,7 @@ import gen_island
 import sites
 from framing import project
 from gen_island import (
+    FIELD_BEND,
     FIELD_CELL,
     FIELD_CROPS,
     FIELDS_RADIUS,
@@ -175,7 +176,8 @@ def test_field_mask_codes_crops_near_the_harvest_fields():
     ys, xs = np.nonzero(m)
     cx, cy = LANDMARKS["harvest-fields"]
     d = np.hypot(xs / (w - 1) - cx, (ys / (h - 1) - cy) * h / w)
-    assert d.max() < FIELDS_RADIUS + FIELD_CELL  # whole parcels, centred within the radius
+    # Whole parcels centred within the radius: a corner reaches half a diagonal past it, plus the bend at most.
+    assert d.max() < FIELDS_RADIUS + (np.sqrt(2) / 2 + np.sqrt(2) * FIELD_BEND) * FIELD_CELL
     assert m[
         round(cy * (h - 1)) - 40 : round(cy * (h - 1)) + 40, round(cx * (w - 1)) - 40 : round(cx * (w - 1)) + 40
     ].any()

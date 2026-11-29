@@ -244,6 +244,7 @@ HARBOR_WAREHOUSES: list[Rect] = [(-1.0, -12.5, 17.0, -5.5), (8.0, 6.0, 20.0, 12.
 HARBOR_BOATS = [(52.0, -11.5, 0.0, False), (84.0, 4.0, 10.0, True)]
 HARBOR_BREAKWATER = [(38.0, 14.0), (56.0, 22.0), (74.0, 26.0)]  # rubble arm from the quay's corner
 HARBOR_LIGHTHOUSE_M = (77.0, 27.0)
+HARBOR_FOOTING_M = 30.0  # quay, pier posts, breakwater and lighthouse reach this far below sea level, model metres
 
 
 def harbor_to_frac(
@@ -285,7 +286,14 @@ YARD_HOUSES = [(-19.0, -20.0, 90.0), (19.0, -20.0, 90.0), (0.0, -36.0, 0.0)]  # 
 
 
 def street_y(x_m: float) -> float:
-    """The street's centre line across the village (y at x, model metres)."""
+    """The street's centre line across the village.
+
+    Args:
+        x_m: position along the street, model metres (village frame).
+
+    Returns:
+        The street centre's y at x_m, model metres.
+    """
     return STREET_SWAY_M * math.sin(x_m / STREET_WAVE_M)
 
 
@@ -309,7 +317,8 @@ def village_houses() -> list[tuple[float, float, float]]:
 
 
 def bookings(seed: int = 4) -> list[bool]:
-    """Which of the hall's windows are booked (lit at night): one per window, floor by floor, both long sides.
+    """Which of the hall's windows are booked (lit at night): one per window, in build_village's order: per long
+    side (street side first), then floor (ground floor first), then window along x.
 
     Args:
         seed: fixed, so the night render shows the same bookings every time.
@@ -338,7 +347,15 @@ HAY: list[tuple[str, float, float, float]] = [
 
 
 def leg_yaw(p0: tuple[float, float], p1: tuple[float, float], width_km: float, height_km: float) -> float:
-    """Scene direction from one heightmap point to another, degrees counter-clockwise from east."""
+    """Scene direction from one heightmap point to another.
+
+    Args:
+        p0, p1: (x, y) heightmap fractions (x east, y south).
+        width_km, height_km: ground size of the map, km (fractions are not square).
+
+    Returns:
+        Direction from p0 to p1, degrees counter-clockwise from east (scene y north).
+    """
     return math.degrees(math.atan2(-(p1[1] - p0[1]) * height_km, (p1[0] - p0[0]) * width_km))  # map y runs south
 
 

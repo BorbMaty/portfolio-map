@@ -63,7 +63,7 @@ PADS: dict[str, tuple[float, float]] = {  # (inner radius, blend)
     "watchtower": (0.004, 3.0),
     "capital": (0.014, 1.5),
     "observatory": (0.0052, 0.6),
-    # The Village's street and houses reach 1.04 km (0.018 = 1.15 km). The Harbor's buildings on the quay reach
+    # The Village's street and houses reach 1.08 km (0.018 = 1.15 km). The Harbor's buildings on the quay reach
     # 0.47 km (0.009 = 0.58 km); the quay, pier and breakwater run on into the basin, which no pad touches.
     "village": (0.018, 1.2),
     "harbor": (0.009, 1.0),
