@@ -273,6 +273,33 @@ def gable(
     ob.rotation_euler.z = math.radians(yaw_deg)
 
 
+def fetch(url: str, path: Path) -> Path:
+    """Download `url` to `path`, once (an existing file is kept).
+
+    Args:
+        url: the file's URL.
+        path: where to keep it.
+
+    Returns:
+        `path`.
+
+    Raises:
+        RuntimeError: if the download fails (offline, stalled, or not found).
+    """
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Download to .part and rename when complete: an interrupted run must not leave a truncated file in the cache.
+        part_path = path.with_suffix(".part")
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                part_path.write_bytes(resp.read())
+            part_path.replace(path)
+        except OSError as e:
+            part_path.unlink(missing_ok=True)
+            raise RuntimeError(f"could not download {url}: {e}") from e
+    return path
+
+
 def fetch_fbx(name: str, cache: Path) -> Path:
     """Download a TractorVR asset FBX at the pinned commit, once.
 
@@ -286,20 +313,8 @@ def fetch_fbx(name: str, cache: Path) -> Path:
     Raises:
         RuntimeError: if the download fails (offline, stalled, or the asset is not at that commit).
     """
-    path = cache / sites.TRACTORVR_COMMIT[:8] / f"{name}.fbx"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        url = sites.TRACTORVR_FBX_URL.format(commit=sites.TRACTORVR_COMMIT, name=name)
-        # Download to .part and rename when complete: an interrupted run must not leave a truncated FBX in the cache.
-        part_path = path.with_suffix(".part")
-        try:
-            with urllib.request.urlopen(url, timeout=60) as resp:
-                part_path.write_bytes(resp.read())
-            part_path.replace(path)
-        except OSError as e:
-            part_path.unlink(missing_ok=True)
-            raise RuntimeError(f"could not download {url}: {e}") from e
-    return path
+    url = sites.TRACTORVR_FBX_URL.format(commit=sites.TRACTORVR_COMMIT, name=name)
+    return fetch(url, cache / sites.TRACTORVR_COMMIT[:8] / f"{name}.fbx")
 
 
 def import_asset(
@@ -554,7 +569,7 @@ def build_harbor(
     root.rotation_euler.z = math.radians(sites.HARBOR_SEA_YAW_DEG)  # x out to sea (sites.py)
     sea = (sea_km - root.location.z) / sites.KM_PER_M  # sea level in the site's model metres
     # Footings go down to here: below the basin floor (up to ~24 model m down; tests/test_sites.py checks the margin).
-    # shortcut: no water surface yet, so footings and boats stand over a painted seabed; 3.1b adds a sea-level plane.
+    # The sea-level water plane (scene.py add_water) hides them and carries the boats.
     deep = sea - sites.HARBOR_FOOTING_M
     # The quay: a stone block from below the sea floor up to just above the ground.
     x0, y0, x1, y1 = sites.HARBOR_QUAY

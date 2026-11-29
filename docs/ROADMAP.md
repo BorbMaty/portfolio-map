@@ -88,6 +88,9 @@ Status: `[x]` done · `[ ]` open.
       the rest of 3.1 without stopping for draft approvals; she reviews the result at the end.
     Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
   - [ ] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers.
+    8192 x 5270 px (Release `terrain-src-3`): Poly Haven aerials (CC0) for grass, rock and snow, procedural forests,
+    a sea-level water surface over the sea, the harbour and the rivers; the landmarks keep flat colours (at 20x their
+    roofs are a few dozen px, too small for texture to read). `scene.py --night` renders the night image too.
   - [ ] **3.1c** Dusk/night render (the `Lit_*` materials switched on) and night tiles for the night theme.
 - [ ] **3.2** Fog of war.
 - [ ] **3.3** Per-project and landing/CV OG images, sitemap, SEO.
