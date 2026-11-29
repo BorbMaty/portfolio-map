@@ -256,25 +256,30 @@ test('the map keyboard keys cannot flip the terrain under the labels', async ({ 
   expect(await inFrame()).toEqual(before);
 });
 
-test('map budgets: first view tiles < 800 KB, everything else < 300 KB', async ({ page }) => {
-  // Collect the size promises and await them all before summing: sizes() resolves after the event fires.
-  const pending: Promise<{ url: string; bytes: number }>[] = [];
-  page.on('requestfinished', (r) => pending.push(r.sizes().then((s) => ({ url: r.url(), bytes: s.responseBodySize }))));
-  await openLiveMap(page);
-  await page.waitForLoadState('networkidle');
-  const sizes = await Promise.all(pending);
-  const sum = (pick: (u: string) => boolean) => sizes.filter((s) => pick(s.url)).reduce((a, s) => a + s.bytes, 0);
-  const tiles = sum((u) => u.includes('/map/terrain_files/'));
-  const rest = sum((u) => !u.includes('/map/terrain_files/'));
-  console.log(`map budget: tiles ${Math.round(tiles / 1024)} KB, rest ${Math.round(rest / 1024)} KB`);
-  expect(tiles).toBeGreaterThan(0);
-  expect(tiles).toBeLessThan(800 * 1024);
-  expect(rest).toBeLessThan(300 * 1024);
-});
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`map budgets (${colorScheme}): first view tiles < 800 KB, everything else < 300 KB`, async ({ page }) => {
+    // Collect the size promises and await them all before summing: sizes() resolves after the event fires.
+    const pending: Promise<{ url: string; bytes: number }>[] = [];
+    page.on('requestfinished', (r) => pending.push(r.sizes().then((s) => ({ url: r.url(), bytes: s.responseBodySize }))));
+    await page.emulateMedia({ colorScheme }); // dark = the night theme, with the night render's tiles
+    await openLiveMap(page);
+    await page.waitForLoadState('networkidle');
+    const sizes = await Promise.all(pending);
+    const isTile = (u: string) => /\/map(-night)?\/terrain_files\//.test(u);
+    const sum = (pick: (u: string) => boolean) => sizes.filter((s) => pick(s.url)).reduce((a, s) => a + s.bytes, 0);
+    const tiles = sum(isTile);
+    const rest = sum((u) => !isTile(u));
+    console.log(`map budget (${colorScheme}): tiles ${Math.round(tiles / 1024)} KB, rest ${Math.round(rest / 1024)} KB`);
+    expect(tiles).toBeGreaterThan(0);
+    expect(tiles).toBeLessThan(800 * 1024);
+    expect(rest).toBeLessThan(300 * 1024);
+  });
+}
 
 test('each theme loads only its own map tiles, and the toggle switches them', async ({ page }) => {
+  // Every request asked for (not only finished ones): the point is that the hidden layer never asks.
   const tiles = { day: 0, night: 0 };
-  page.on('requestfinished', (r) => {
+  page.on('request', (r) => {
     if (r.url().includes('/map/terrain_files/')) tiles.day++;
     if (r.url().includes('/map-night/terrain_files/')) tiles.night++;
   });
@@ -286,12 +291,20 @@ test('each theme loads only its own map tiles, and the toggle switches them', as
   await page.getByRole('button', { name: /theme/i }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
   await expect.poll(() => tiles.night, { timeout: 10_000 }).toBeGreaterThan(0);
-  await expect(page.locator('.map-frame img.night')).toBeAttached();
+  await expect(page.locator('.map-frame img.day')).toHaveCSS('display', 'none'); // the night preview shows
+  // The day layer is now hidden: zooming in loads new night tiles and no day tiles.
+  await page.waitForLoadState('networkidle');
+  const dayBefore = tiles.day;
+  const nightBefore = tiles.night;
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForLoadState('networkidle');
+  expect(tiles.night).toBeGreaterThan(nightBefore);
+  expect(tiles.day).toBe(dayBefore);
 });
 
 test('the night theme opens straight onto the night map', async ({ page }) => {
   let dayTiles = 0;
-  page.on('requestfinished', (r) => {
+  page.on('request', (r) => {
     if (r.url().includes('/map/terrain_files/')) dayTiles++;
   });
   await page.emulateMedia({ colorScheme: 'dark' });

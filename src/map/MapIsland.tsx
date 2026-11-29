@@ -55,7 +55,7 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       if (cancelled || !viewerEl.current) return;
       const reduceMotion = prefersReducedMotion();
       // Day and night renders as two stacked layers, the theme's one opaque. OpenSeadragon loads no tiles for a layer
-      // at opacity 0 (since 2.1), so a visitor only downloads the theme they see; switching shows the other at once.
+      // at opacity 0 (since 2.1), so a visitor only downloads the theme they see.
       const night = () => document.documentElement.dataset.theme === 'night';
       const v = OSD({
         element: viewerEl.current,
@@ -101,29 +101,28 @@ export default function MapIsland({ landmarks, width, height }: Props) {
       v.addHandler('update-viewport', place);
       // After focusout, document.activeElement is only updated a moment later: check on the next frame.
       list.current?.addEventListener('focusout', () => requestAnimationFrame(place));
-      // Keep the preview underneath until the first full view of the visible layer is drawn: no blank flash.
-      const showWhenLoaded = (layer: OpenSeadragon.TiledImage) =>
-        layer.addOnceHandler('fully-loaded-change', () => frame.current?.classList.add('is-loaded'));
+      // Show the theme's layer (layer 0 = day, 1 = night) and hide the other, which then loads no tiles. Called on
+      // open, when the night layer arrives and on every theme toggle, so a toggle at any moment ends on the right map.
+      // The preview of the theme stays underneath until the visible layer's first full view is drawn: no blank
+      // flash, on the first load or after a toggle to a layer with no tiles yet. whenFullyLoaded also covers a layer
+      // that is already loaded (its load event would not fire again); a stale callback for a hidden layer never
+      // fires, since a hidden layer loads nothing.
+      const sync = () => {
+        const isNight = night();
+        const day = v.world.getItemAt(0);
+        const nightLayer = v.world.getItemAt(1); // undefined until addTiledImage succeeds
+        day?.setOpacity(isNight ? 0 : 1);
+        nightLayer?.setOpacity(isNight ? 1 : 0);
+        frame.current?.classList.remove('is-loaded');
+        (isNight ? nightLayer : day)?.whenFullyLoaded(() => frame.current?.classList.add('is-loaded'));
+      };
       v.addHandler('open', () => {
         frame.current?.classList.add('is-live');
-        // Set before the first draw, so a night visitor never fetches day tiles.
-        const day = v.world.getItemAt(0);
-        day.setOpacity(night() ? 0 : 1);
-        if (!night()) showWhenLoaded(day);
-        v.addTiledImage({
-          tileSource: '/map-night/terrain.dzi',
-          opacity: night() ? 1 : 0,
-          success: () => {
-            if (night()) showWhenLoaded(v.world.getItemAt(1));
-          },
-        });
+        sync(); // before the first draw, so a night visitor never fetches day tiles
+        v.addTiledImage({ tileSource: '/map-night/terrain.dzi', opacity: 0, success: sync });
       });
       // Follow the theme toggle (Base.astro sets data-theme on <html>).
-      themeWatch = new MutationObserver(() => {
-        if (v.world.getItemCount() < 2) return; // night layer not added yet: its opacity is set from the theme then
-        v.world.getItemAt(0).setOpacity(night() ? 0 : 1);
-        v.world.getItemAt(1).setOpacity(night() ? 1 : 0);
-      });
+      themeWatch = new MutationObserver(sync);
       themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     });
     return () => {
@@ -179,7 +178,8 @@ export default function MapIsland({ landmarks, width, height }: Props) {
 
   return (
     <div class="map-frame" ref={frame} style={{ aspectRatio: `${width} / ${height}` }}>
-      {/* One preview per theme; CSS shows one, and a hidden lazy image is never fetched. */}
+      {/* One preview per theme; CSS shows one. With JS the hidden one (display: none, lazy) is not fetched; without
+      JS lazy loading is off, so both load (~20 KB more) and the day theme's shows. */}
       <img class="day" src="/map/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
       <img class="night" src="/map-night/preview.webp" alt="" width={width} height={height} loading="lazy" decoding="async" />
       <div class="map-viewer" ref={viewerEl} />
