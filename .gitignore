@@ -29,6 +29,7 @@ tiles-src/
 public/map/terrain.dzi
 public/map/terrain_files/
 public/map/preview.webp
+public/map-night/
 
 # The plan PDF is the original export; docs/PLAN.md is the versioned copy
 docs/*.pdf

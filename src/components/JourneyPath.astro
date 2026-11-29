@@ -2,8 +2,8 @@
 /**
  * Mobile journey path (< 768 px, where the pan/zoom map is hidden): the realm's landmarks as a vertical journey,
  * arriving by sea and climbing to the peak (JOURNEY in regions.ts). Each stop is a link card with a round crop of
- * the map around its landmark. The crops all reuse /map/preview.webp, zoomed and positioned with CSS: one small
- * image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
+ * the map around its landmark. The crops all reuse the map preview (/map/preview.webp, or /map-night/preview.webp in
+ * the night theme), zoomed and positioned with CSS: one small image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
  */
 import { getProjects } from '../lib/content';
 import { CROP_ZOOM, cropPosition } from '../map/crop';
@@ -82,6 +82,9 @@ const stops = JOURNEY.flatMap((id) => {
     border-radius: 50%;
     background-image: url('/map/preview.webp');
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  :global([data-theme='night']) .crop {
+    background-image: url('/map-night/preview.webp');
   }
   .text {
     display: grid;

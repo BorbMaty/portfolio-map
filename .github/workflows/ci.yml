@@ -45,7 +45,7 @@ jobs:
       - name: Download the terrain render
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "$TERRAIN_RELEASE" --pattern render.png --dir tiles-src
+        run: gh release download "$TERRAIN_RELEASE" --pattern render.png --pattern night.png --dir tiles-src
       - run: pnpm tiles
 
       # Chromium is needed by both the PDF script and the smoke tests; --with-deps installs its system libraries.

@@ -68,7 +68,7 @@ Status: `[x]` done · `[ ]` open.
 
 ## Phase 3 — polish and launch
 
-- [ ] **3.1** Landmark models + final terrain render + night render. Split 2026-11-29:
+- [x] **3.1** Landmark models + final terrain render + night render. Split 2026-11-29:
   - [x] **3.1a Landmarks**, modelled by script in Blender (`terrain/landmarks.py`, layouts in `terrain/sites.py`)
     at the generated spots, ~20x diorama scale (decided 2026-11-29: a real-size barn would be 2x3 px). Each
     landmark symbolises its project; one draft render per landmark, approved by Mara.
@@ -91,7 +91,12 @@ Status: `[x]` done · `[ ]` open.
     8192 x 5270 px (Release `terrain-src-3`): Poly Haven aerials (CC0) for grass, rock and snow, procedural forests,
     a sea-level water surface over the sea, the harbour and the rivers; the landmarks keep flat colours (at 20x their
     roofs are a few dozen px, too small for texture to read). `scene.py --night` renders the night image too.
-  - [ ] **3.1c** Dusk/night render (the `Lit_*` materials switched on) and night tiles for the night theme.
+  - [x] **3.1c** Dusk/night render (the `Lit_*` materials switched on) and night tiles for the night theme
+    (PR #38). Night render in Release `terrain-src-3` (`night.png`): a cool moon, every landmark's lights on and a
+    warm light pool over each lit site. The viewer stacks day and night layers and shows the theme's one; a layer
+    at opacity 0 loads no tiles, so each visitor downloads one theme (tested both ways).
+    **Phase 3.1 done (2026-11-29).** Open for Mara's review: all of 3.1a-3 and 3.1b-c were built without draft
+    stops, at her request.
 - [ ] **3.2** Fog of war.
 - [ ] **3.3** Per-project and landing/CV OG images, sitemap, SEO.
 - [ ] **3.4** Domain, final Lighthouse and content check → **launch**.
