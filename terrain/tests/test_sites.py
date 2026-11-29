@@ -1,5 +1,7 @@
 """Tests for the landmark site layouts: each fits its flat pad, and the beacons stand on dry land."""
 
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -55,6 +57,14 @@ def test_beacons_stand_beside_the_watchtower_road_on_dry_land(elev):
     for x, y in spots:
         off_km = polyline_distance(np.array(x), np.array(y), road, HEIGHT_KM / WIDTH_KM) * WIDTH_KM
         assert sites.BEACON_OFFSET_KM * 0.9 < off_km < sites.BEACON_OFFSET_KM * 1.1
+        # On the left walking down from the tower: in this y-south frame the cross product of the leg's direction
+        # and the offset is negative on the left. Check against the leg nearest the beacon.
+        legs = list(zip(road[::-1], road[::-1][1:]))
+        (x0, y0), (x1, y1) = min(
+            legs, key=lambda leg: polyline_distance(np.array(x), np.array(y), list(leg), HEIGHT_KM / WIDTH_KM)
+        )
+        cross = (x1 - x0) * WIDTH_KM * (y - y0) * HEIGHT_KM - (y1 - y0) * HEIGHT_KM * (x - x0) * WIDTH_KM
+        assert cross < 0
     # Dry ground under each beacon and its neighbours (the river channel is cut below sea level).
     for x, y in spots:
         r, c = round(y * (HEIGHT_PX - 1)), round(x * (WIDTH_PX - 1))
@@ -62,7 +72,7 @@ def test_beacons_stand_beside_the_watchtower_road_on_dry_land(elev):
 
 
 def test_gates_face_the_roads():
-    yaws = gate_yaws(LANDMARKS["capital"], ROADS, WIDTH_KM, HEIGHT_KM)
+    yaws = gate_yaws(ROADS, WIDTH_KM, HEIGHT_KM)
     assert len(yaws) == len(ROADS)
     # The Village lies north-west of the Capital, but its road leaves south-west (it crosses below the fork).
     assert angle_gap_deg(yaws[list(ROADS).index("village")], 225) < 45
@@ -71,17 +81,23 @@ def test_gates_face_the_roads():
 
 
 def test_houses_fit_between_the_core_and_the_wall_and_keep_the_streets_open():
-    gates = gate_yaws(LANDMARKS["capital"], ROADS, WIDTH_KM, HEIGHT_KM)
+    gates = gate_yaws(ROADS, WIDTH_KM, HEIGHT_KM)
     town = houses(gates)
     assert len(town) > 20
     wall_inner = WALL_RADIUS_M - WALL_THICK_M / 2
+    along, across = sites.HOUSE_ROOF_EXTRA_M
+    roof_depth = HOUSE_DEPTH_M + across
     for x, y, yaw, length in town:
         r = np.hypot(x, y)
-        assert r - HOUSE_DEPTH_M / 2 > CORE_REACH_M  # clear of the square and the hall
-        assert np.hypot(r + HOUSE_DEPTH_M / 2, length / 2) < wall_inner  # outer corners inside the wall
+        assert r - roof_depth / 2 > CORE_REACH_M  # roof clear of the square and the hall's roof
+        assert np.hypot(r + roof_depth / 2, (length + along) / 2) < wall_inner  # roof corners inside the wall
         bearing = np.degrees(np.arctan2(y, x))
         assert angle_gap_deg(yaw, bearing + 90) < 1e-6  # long side along the ring street
-        assert all(angle_gap_deg(bearing, g) * np.pi / 180 * (r - HOUSE_DEPTH_M / 2) >= GATE_GAP_M / 2 for g in gates)
+        # The whole house, not just its centre, stays out of each gate street.
+        inner = r - HOUSE_DEPTH_M / 2
+        assert all(angle_gap_deg(bearing, g) * np.pi / 180 * inner >= (GATE_GAP_M + length) / 2 - 1e-6 for g in gates)
+    rings = sites.HOUSE_RINGS_M
+    assert all(b - a >= roof_depth for a, b in pairwise(rings))  # roofs of neighbouring rings clear
     # Neighbours on a ring: the gap at the inner edge is at least HOUSE_GAP_M (minus rounding).
     by_ring = {}
     for x, y, _, length in town:
@@ -94,7 +110,7 @@ def test_houses_fit_between_the_core_and_the_wall_and_keep_the_streets_open():
 
 
 def test_houses_are_the_same_every_time():
-    gates = gate_yaws(LANDMARKS["capital"], ROADS, WIDTH_KM, HEIGHT_KM)
+    gates = gate_yaws(ROADS, WIDTH_KM, HEIGHT_KM)
     assert houses(gates) == houses(gates)
 
 

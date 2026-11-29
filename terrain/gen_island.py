@@ -240,7 +240,7 @@ def generate(seed: int, width_px: int = WIDTH_PX, height_px: int = HEIGHT_PX) ->
 
 
 def road_mask(width_px: int, height_px: int) -> np.ndarray:
-    """Mask of the ROADS: 255 on the road, fading to 0 over half a road width at the edge.
+    """Mask of the ROADS: 255 on the road, fading to 0 over a quarter of a road width past its edge.
 
     Args:
         width_px, height_px: mask size (the heightmap size times ROAD_MASK_SCALE).
@@ -287,9 +287,11 @@ def water_crossings(elev_m: np.ndarray, points: list[tuple[float, float]], step_
         if sample[2]:
             run.append(sample)
         elif run:
-            (xa, ya, _, yaw), (xb, yb, _, _) = run[0], run[-1]
+            (xa, ya, _, _), (xb, yb, _, _), (xm, ym, _, yaw) = run[0], run[-1], run[len(run) // 2]
             span = float(np.hypot((xb - xa) * w_m, (yb - ya) * h_m)) + 2 * step_m
-            crossings.append({"x": (xa + xb) / 2, "y": (ya + yb) / 2, "span_m": span, "yaw_deg": yaw})
+            # The middle sample, not the chord's midpoint: it stays on the road, and its leg's direction holds,
+            # even where a crossing straddles a bend.
+            crossings.append({"x": xm, "y": ym, "span_m": span, "yaw_deg": yaw})
             run = []
     return crossings
 

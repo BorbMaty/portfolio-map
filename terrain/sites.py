@@ -87,8 +87,8 @@ LANTERN_FACES = ("west", "south", "east")
 TOWER_FOOTPRINT: list[Rect] = [(-6.0, -6.0, 6.0, 6.0)]
 
 # Signal beacons beside the road from the Watchtower down to the Capital: the edge device reporting to the cloud,
-# passed along the route. Distances along the road from the tower, km of ground; set off the road to its east
-# left-hand side walking down from the tower, so they stand at the roadside rather than on it.
+# passed along the route. Distances along the road from the tower, km of ground; set off to the left-hand
+# (south-east) side walking down from the tower, so they stand at the roadside rather than on it.
 BEACON_STEPS_KM = (1.2, 2.4, 3.6)
 BEACON_OFFSET_KM = 0.12
 
@@ -155,21 +155,29 @@ GATE_TOWER_M = 8.0  # side of a gate tower
 GATE_GAP_M = 5.0  # street width at each gate (100 m on the map); wider streets emptied the town between close gates
 SQUARE: Rect = (-11.0, -9.0, 11.0, 5.0)  # market square, south of the hall
 HALL: Rect = (-10.0, 5.5, 10.0, 11.5)  # academy hall on the square's north side
-CLOCK_TOWER_M = (6.0, 28.0)  # side, height to the foot of the spire
-CORE_REACH_M = math.hypot(11.0, 11.5)  # farthest corner of the square and the hall
+# Side 6.4: wider than the hall's 6 m depth, so the tower's faces are not in the same planes as the hall's walls.
+CLOCK_TOWER_M = (6.4, 28.0)  # side, height to the foot of the spire
+HALL_EAVE_M = 0.5  # the hall roof's overhang past its walls
+# Farthest point of the square, or of the hall's roof, from the town centre.
+CORE_REACH_M = max(
+    math.hypot(max(abs(x0), abs(x1)) + pad, max(abs(y0), abs(y1)) + pad)
+    for (x0, y0, x1, y1), pad in ((SQUARE, 0.0), (HALL, HALL_EAVE_M))
+)
 # Rings of houses between the core and the wall: centre radius of each ring. Houses stand with their long side to
-# the ring street (ridge along the street), HOUSE_DEPTH_M deep, HOUSE_LENGTHS_M long, HOUSE_GAP_M apart.
-HOUSE_RINGS_M = (19.0, 26.5, 33.5)
+# the ring street (ridge along the street), HOUSE_DEPTH_M deep, HOUSE_LENGTHS_M long, HOUSE_GAP_M apart. Their roofs
+# overhang by HOUSE_ROOF_EXTRA_M (along, across); the rings are spaced so the roofs clear the core, each other and
+# the wall.
+HOUSE_RINGS_M = (19.5, 26.2, 33.0)
 HOUSE_DEPTH_M = 6.0
 HOUSE_LENGTHS_M = (6.0, 7.0, 8.0)
 HOUSE_GAP_M = 1.2
+HOUSE_ROOF_EXTRA_M = (0.6, 0.6)
 
 
-def gate_yaws(capital: tuple[float, float], roads: dict[str, list], width_km: float, height_km: float) -> list[float]:
+def gate_yaws(roads: dict[str, list], width_km: float, height_km: float) -> list[float]:
     """Direction of each road as it leaves the Capital: where the gates go.
 
     Args:
-        capital: (x, y) heightmap fractions of the Capital.
         roads: road name -> waypoints as (x, y) heightmap fractions, each starting at the Capital.
         width_km, height_km: ground size of the map, km.
 
@@ -178,13 +186,20 @@ def gate_yaws(capital: tuple[float, float], roads: dict[str, list], width_km: fl
     """
     yaws = []
     for points in roads.values():
-        (x0, y0), (x1, y1) = capital, points[1]
+        (x0, y0), (x1, y1) = points[0], points[1]
         yaws.append(math.degrees(math.atan2(-(y1 - y0) * height_km, (x1 - x0) * width_km)))  # map y runs south
     return yaws
 
 
 def angle_gap_deg(a: float, b: float) -> float:
-    """Smallest angle between two directions, degrees (0-180)."""
+    """Smallest angle between two directions.
+
+    Args:
+        a, b: directions, degrees (any range).
+
+    Returns:
+        The angle between them, degrees, 0-180.
+    """
     return abs((a - b + 180) % 360 - 180)
 
 
@@ -218,7 +233,6 @@ def houses(gates_deg: list[float], seed: int = 7) -> list[tuple[float, float, fl
     return out
 
 
-# --- All sites -------------------------------------------------------------------------------------------------------
 # --- All sites -------------------------------------------------------------------------------------------------------
 
 

@@ -398,7 +398,8 @@ def build_observatory(terrain: bpy.types.Object, spot: tuple[float, float], size
     drum_top = th + sites.DRUM_HEIGHT_M
     drum = (2 * sites.DRUM_RADIUS_M,) * 2 + (sites.DRUM_HEIGHT_M,)
     part(root, "cyl", (0, 0, th + sites.DRUM_HEIGHT_M / 2), drum, "Stone", verts=24)
-    # The dome is a whole sphere centred on the drum's rim: its lower half hides inside the drum.
+    # The dome is a whole sphere centred at the drum's top: its lower half sinks into the drum, a slightly wider
+    # sphere than the drum, so its widest band shows as a lip over the drum's rim, as on a real observatory.
     part(root, "sphere", (0, 0, drum_top), (2 * sites.DOME_RADIUS_M,) * 3, "Verdigris", verts=16)
     # Open shutter: a dark band from the top of the dome down its south side, where the map's camera looks.
     r = sites.DOME_RADIUS_M
@@ -431,7 +432,7 @@ def build_capital(
         size_km: (width, height) of the ground, km.
     """
     root = site_root("LM_capital", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
-    gates = sites.gate_yaws(spot, roads, *size_km)
+    gates = sites.gate_yaws(roads, *size_km)
 
     # Town floor inside the wall (the ring streets), then the square and the hall. The hall's windows face the square
     # (south), toward the camera; they light up at night.
@@ -442,7 +443,7 @@ def build_capital(
     x0, y0, x1, y1 = sites.HALL
     hx, hy, hl, hw = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     part(root, "box", (hx, hy, 4.0), (hl, hw, 8.0), "Env_PlasterHouse")
-    gable(root, (hx, hy, 8.0), hl + 1.0, hw + 1.0, 4.5, "Slate")
+    gable(root, (hx, hy, 8.0), hl + 2 * sites.HALL_EAVE_M, hw + 2 * sites.HALL_EAVE_M, 4.5, "Slate")
     for i in range(7):
         part(root, "box", (x0 + 2.0 + i * (hl - 4.0) / 6, y0 - 0.05, 5.0), (1.2, 0.2, 2.0), "Lit_Window")
     # Clock tower in the middle of the hall, rising through its roof; a clock face on each side; a slate spire.
@@ -458,22 +459,26 @@ def build_capital(
     d = sites.HOUSE_DEPTH_M
     for i, (x, y, yaw, length) in enumerate(sites.houses(gates)):
         part(root, "box", (x, y, 2.0), (length, d, 4.0), walls[i % len(walls)], yaw_deg=yaw)
-        gable(root, (x, y, 4.0), length + 0.6, d + 0.8, 3.5, "Env_RoofTiles", yaw_deg=yaw)
+        along, across = sites.HOUSE_ROOF_EXTRA_M
+        gable(root, (x, y, 4.0), length + along, d + across, 3.5, "Env_RoofTiles", yaw_deg=yaw)
 
     # Ring wall in straight segments, open where a road leaves; a gate tower over each opening.
     r, n = sites.WALL_RADIUS_M, sites.WALL_SEGMENTS
     seg_len = 2 * r * math.sin(math.pi / n) + 0.3  # chord, plus a little overlap so the corners close
     seg = (seg_len, sites.WALL_THICK_M, sites.WALL_HEIGHT_M + 1.0)  # 1 m sunk into the ground
+    towers = []
     for k in range(n):
         a = 360 * (k + 0.5) / n
-        # Leave out only the segment each road passes through: the gate tower (wider than a segment) fills it.
+        # Leave out only the segment each road passes through; its gate tower (8 m, wider than the 7.5 m segment)
+        # stands in its place, at the segment's own angle: at the road's angle it left a strip of the hole open.
         if any(sites.angle_gap_deg(a, g) < 180 / n for g in gates):
+            towers.append(a)
             continue
         t = math.radians(a)
         part(root, "box", (r * math.cos(t), r * math.sin(t), sites.WALL_HEIGHT_M / 2 - 0.5), seg, "StoneDark",
              yaw_deg=a + 90)  # fmt: skip
     g = sites.GATE_TOWER_M
-    for a in gates:
+    for a in towers:
         t = math.radians(a)
         x, y = r * math.cos(t), r * math.sin(t)
         part(root, "box", (x, y, 5.5), (g, g, 12.0), "Stone", yaw_deg=a)
