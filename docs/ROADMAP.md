@@ -68,11 +68,18 @@ Status: `[x]` done · `[ ]` open.
 
 ## Phase 3 — polish and launch
 
-- [ ] **3.1** Landmark models + final terrain render + night render. Landmarks modelled by script in Blender at
-  the `regions.ts` positions: Homestead from own farm assets (barn, shed, Székely gate; no TurboSquid), new
-  Watchtower, Observatory, Capital, Harbor, Village; Harvest Fields as crop-field patches in the terrain material,
-  no model; the Keep stays in Later. Then the ~8192 px render with Poly Haven (CC0) materials and rivers, and
-  the dusk/night render. Split into 3.1a/3.1b if the PR grows past ~400 lines.
+- [ ] **3.1** Landmark models + final terrain render + night render. Split 2026-11-29:
+  - [ ] **3.1a Landmarks**, modelled by script in Blender (`terrain/landmarks.py`, layouts in `terrain/sites.py`)
+    at the generated spots, ~20x diorama scale (decided 2026-11-29: a real-size barn would be 2x3 px). Each
+    landmark symbolises its project; one draft render per landmark, approved by Mara.
+    - [ ] 3.1a-1 Homestead (TractorVR farmyard FBXs at a pinned commit, incl. the Székely gate; ploughed field) +
+      Watchtower (fortified-church-style tower, 3 lit lanterns = 3 cameras, beacons toward the Capital).
+      Flat pads under the sites in `gen_island.py` (the centre elevation, so the pins don't move).
+    - [ ] 3.1a-2 Observatory + Capital.
+    - [ ] 3.1a-3 Harbor + Village + Harvest Fields (crop strips in the terrain material, no model).
+    Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
+  - [ ] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers.
+  - [ ] **3.1c** Dusk/night render (the `Lit_*` materials switched on) and night tiles for the night theme.
 - [ ] **3.2** Fog of war.
 - [ ] **3.3** Per-project and landing/CV OG images, sitemap, SEO.
 - [ ] **3.4** Domain, final Lighthouse and content check → **launch**.

@@ -2,8 +2,11 @@
 
 Run inside Blender (needs bpy, so not part of the uv project):
   blender -b -P terrain/scene.py -- [--exaggeration 2.5] [--size 1024] [--tilt 25] [--out draft.png] [--save]
+                                     [--only <landmark id>] [--no-landmarks]
 
 Scale: 1 Blender unit = 1 km, so the camera and light numbers read as real distances.
+Landmarks (landmarks.py) are built on the terrain; --only renders a close-up of one of them to
+tiles-src/lm_<id>.png instead, for quick drafts.
 Output: tiles-src/draft.png or --out name, tiles-src/landmarks.json (landmark positions on the render, the
 format of src/map/regions.ts), and tiles-src/terrain.blend with --save.
 """
@@ -21,6 +24,7 @@ from mathutils import Vector
 
 # Blender's Python does not see the uv project; framing.py is plain Python next to this file.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import landmarks
 from framing import frame_size, project
 
 SRC = Path(__file__).resolve().parents[1] / "tiles-src"
@@ -33,7 +37,8 @@ def parse_args() -> argparse.Namespace:
     """Read the options after Blender's `--` separator.
 
     Returns:
-        Namespace with exaggeration (factor), size (px), tilt (degrees), out (file name) and save (bool).
+        Namespace with exaggeration (factor), size (px), tilt (degrees), out (file name), save (bool),
+        only (landmark id or None) and no_landmarks (bool).
     """
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser(prog="scene.py")
@@ -42,6 +47,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--tilt", type=float, default=25.0, help="camera angle from straight down, degrees")
     p.add_argument("--out", default="draft.png", help="output file name inside tiles-src/")
     p.add_argument("--save", action="store_true", help="also save terrain.blend for manual tweaking")
+    p.add_argument("--only", help="render a close-up of this landmark id to lm_<id>.png")
+    p.add_argument("--span", type=float, default=3.0, help="width of the --only close-up, km")
+    p.add_argument("--no-landmarks", action="store_true", help="terrain only")
     return p.parse_args(argv)
 
 
@@ -240,6 +248,21 @@ def add_light() -> None:
         world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
 
 
+def add_close_camera(spot_km: Vector, tilt_deg: float, span_km: float) -> None:
+    """Replace the map camera with a close-up of one spot, seen from the same direction and tilt.
+
+    Args:
+        spot_km: the point to centre, scene km.
+        tilt_deg: camera angle from straight down, degrees (as the map camera, so the draft shows the map's view).
+        span_km: width of the view, km.
+    """
+    cam = bpy.context.scene.camera
+    t = math.radians(tilt_deg)
+    cam.data.ortho_scale = span_km
+    cam.location = spot_km + Vector((0, -math.sin(t), math.cos(t))) * 20.0
+    cam.rotation_euler = (spot_km - cam.location).to_track_quat("-Z", "Y").to_euler()
+
+
 def main() -> None:
     """Reset the scene, build terrain, camera and light, render to tiles-src/<out>.
 
@@ -262,6 +285,8 @@ def main() -> None:
     terrain.data.materials.append(terrain_material(relief_km, displaced_km(meta["sea_level_m"])))
     frame_w, frame_h = add_camera(meta, relief_km, args.tilt)
     add_light()
+    if not args.no_landmarks:
+        landmarks.build_all(terrain, meta, SRC / "assets")
 
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
@@ -270,7 +295,18 @@ def main() -> None:
     scene.render.resolution_x, scene.render.resolution_y = round(frame_w * scale), round(frame_h * scale)
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(SRC / args.out)
+    if args.only:
+        if args.only not in meta["landmarks"]:
+            sys.exit(f"unknown landmark {args.only}: one of {', '.join(meta['landmarks'])}")
+        lm = meta["landmarks"][args.only]
+        w_km, h_km = meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000
+        spot = Vector(((lm["x"] - 0.5) * w_km, (0.5 - lm["y"]) * h_km, displaced_km(lm["elevation_m"])))
+        add_close_camera(spot, args.tilt, args.span)
+        scene.render.resolution_x = scene.render.resolution_y = args.size
+        scene.render.filepath = str(SRC / f"lm_{args.only}.png")
     bpy.ops.render.render(write_still=True)
+    if args.only:
+        return  # a close-up: the map positions below belong to the full render
 
     # Where each landmark lands on this render (tilt shifts high ground up the image), rounded to 0.1 % of the
     # image: copy these into src/map/regions.ts.
