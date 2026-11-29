@@ -8,6 +8,7 @@ this file only turns them into geometry. Materials are flat colours for now (rea
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import urllib.request
@@ -273,18 +274,20 @@ def gable(
     ob.rotation_euler.z = math.radians(yaw_deg)
 
 
-def fetch(url: str, path: Path) -> Path:
+def fetch(url: str, path: Path, sha256: str | None = None) -> Path:
     """Download `url` to `path`, once (an existing file is kept).
 
     Args:
         url: the file's URL.
         path: where to keep it.
+        sha256: expected hex digest of the download, for files whose URL carries no version: a changed or broken
+            file then fails here instead of quietly rendering a different map. None = trust the URL (a pinned commit).
 
     Returns:
         `path`.
 
     Raises:
-        RuntimeError: if the download fails (offline, stalled, or not found).
+        RuntimeError: if the download fails (offline, stalled, or not found) or its digest does not match.
     """
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -292,11 +295,13 @@ def fetch(url: str, path: Path) -> Path:
         part_path = path.with_suffix(".part")
         try:
             with urllib.request.urlopen(url, timeout=60) as resp:
-                part_path.write_bytes(resp.read())
-            part_path.replace(path)
+                data = resp.read()
         except OSError as e:
-            part_path.unlink(missing_ok=True)
             raise RuntimeError(f"could not download {url}: {e}") from e
+        if sha256 and hashlib.sha256(data).hexdigest() != sha256:
+            raise RuntimeError(f"{url} changed: sha256 {hashlib.sha256(data).hexdigest()}, expected {sha256}")
+        part_path.write_bytes(data)
+        part_path.replace(path)
     return path
 
 
@@ -563,7 +568,7 @@ def build_harbor(
         terrain: the displaced terrain object.
         spot: (x, y) heightmap fractions of the Harbor.
         size_km: (width, height) of the ground, km.
-        sea_km: displaced height of sea level, km (there is no water surface: boats float at this height).
+        sea_km: displaced height of sea level, km: the water plane (scene.py add_water) and the boats sit at it.
     """
     root = site_root("LM_harbor", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
     root.rotation_euler.z = math.radians(sites.HARBOR_SEA_YAW_DEG)  # x out to sea (sites.py)

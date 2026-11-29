@@ -30,12 +30,23 @@ from sites import FIELD_CODE_STEP
 
 SRC = Path(__file__).resolve().parents[1] / "tiles-src"
 
-# Poly Haven (CC0) aerial textures, photographed straight down: the right view for a map. Pinned 2k files; their real
-# size is 15-90 m, so they are stretched to TEXTURE_TILE_KM here, where they read as natural mottling at map scale.
-POLYHAVEN = {
-    "grass": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
-    "rock": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rocky_terrain_02/rocky_terrain_02_diff_2k.jpg",
-    "snow": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_field_aerial/snow_field_aerial_col_2k.jpg",
+# Poly Haven (CC0) aerial textures, photographed straight down: the right view for a map. 2k files, pinned by sha256
+# (their URLs carry no version); their real size is 15-90 m, so they are stretched to TEXTURE_TILE_KM here, where they
+# read as natural mottling at map scale.
+_PH = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k"
+POLYHAVEN = {  # name: (url, sha256)
+    "grass": (
+        f"{_PH}/aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
+        "1a2ddfa4652adbe00447b940c40019d46f4b88245bc1b341cdf622c2110b7bc5",
+    ),
+    "rock": (
+        f"{_PH}/rocky_terrain_02/rocky_terrain_02_diff_2k.jpg",
+        "9b042fe0618ffbc3650592456d7d8d265ba9a1cb5ce802f5f1d86b7ee79508a1",
+    ),
+    "snow": (
+        f"{_PH}/snow_field_aerial/snow_field_aerial_col_2k.jpg",
+        "aa52efea36819ea5bdbefad370cbcd587952f622eb526218bcfa0c72c3fd047a",
+    ),
 }
 TEXTURE_TILE_KM = {"grass": 1.3, "rock": 0.9, "snow": 1.6}
 
@@ -72,7 +83,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--grid", type=int, default=1024, help="terrain mesh cells along the longer side (1600 = every heightmap px)"
     )
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.grid < 1:
+        p.error("--grid must be at least 1")
+    return args
 
 
 def build_terrain(meta: dict, exaggeration: float, grid_cells: int) -> tuple[bpy.types.Object, float]:
@@ -141,12 +155,18 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
     links.new(geo.outputs["Normal"], nrm.inputs[0])
 
     def aerial(name: str) -> bpy.types.ShaderNode:
-        """Image texture node for a POLYHAVEN texture, tiled every TEXTURE_TILE_KM over the ground (world x, y)."""
-        url = POLYHAVEN[name]
+        """Image texture node for a Poly Haven texture, tiled over the ground.
+
+        Args:
+            name: a POLYHAVEN key.
+
+        Returns:
+            The texture node, sampled at world position (km) scaled by 1 / TEXTURE_TILE_KM[name].
+        """
+        url, sha256 = POLYHAVEN[name]
         node = nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(
-            str(landmarks.fetch(url, SRC / "assets" / "polyhaven" / url.rsplit("/", 1)[1]))
-        )
+        path = landmarks.fetch(url, SRC / "assets" / "polyhaven" / url.rsplit("/", 1)[1], sha256)
+        node.image = bpy.data.images.load(str(path))
         scale = nodes.new("ShaderNodeVectorMath")
         scale.operation = "SCALE"
         scale.inputs["Scale"].default_value = 1 / TEXTURE_TILE_KM[name]
@@ -155,7 +175,16 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
         return node
 
     def mix(a, b, factor, blend: str = "MIX") -> bpy.types.ShaderNode:
-        """Colour mix node: `a` and `b` are sockets or RGB tuples, `factor` a socket or a number."""
+        """Colour mix node.
+
+        Args:
+            a, b: the colours: output sockets, or linear RGB tuples.
+            factor: 0 = a, 1 = b; a socket, or a float.
+            blend: Blender's mix blend type (MIX, OVERLAY, ...).
+
+        Returns:
+            The node; its colour is outputs["Result"].
+        """
         node = nodes.new("ShaderNodeMix")
         node.data_type, node.blend_type = "RGBA", blend
         for slot, value in (("A", a), ("B", b)):
@@ -170,7 +199,15 @@ def terrain_material(relief_km: float, sea_km: float) -> bpy.types.Material:
         return node
 
     def band_of(socket, lo: float, hi: float) -> bpy.types.ShaderNode:
-        """0 below lo, 1 above hi, smooth between (a Map Range node in smoothstep mode)."""
+        """Smooth step of a value: 0 below lo, 1 above hi (lo > hi gives the reverse, 1 below hi).
+
+        Args:
+            socket: the value's output socket.
+            lo, hi: the step's ends, in the value's units.
+
+        Returns:
+            The Map Range node; its value is outputs["Result"].
+        """
         node = nodes.new("ShaderNodeMapRange")
         node.interpolation_type = "SMOOTHSTEP"
         node.inputs["From Min"].default_value, node.inputs["From Max"].default_value = lo, hi

@@ -87,7 +87,7 @@ Status: `[x]` done · `[ ]` open.
       patchwork in 8 crop colours from `fields.png`, the sim's haystacks) (PR #36). Mara asked on 2026-11-29 to run
       the rest of 3.1 without stopping for draft approvals; she reviews the result at the end.
     Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
-  - [ ] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers.
+  - [x] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers (PR #37).
     8192 x 5270 px (Release `terrain-src-3`): Poly Haven aerials (CC0) for grass, rock and snow, procedural forests,
     a sea-level water surface over the sea, the harbour and the rivers; the landmarks keep flat colours (at 20x their
     roofs are a few dozen px, too small for texture to read). `scene.py --night` renders the night image too.
