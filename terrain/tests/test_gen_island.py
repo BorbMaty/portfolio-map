@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from gen_island import FORK, LANDMARKS, RIVER, fbm, generate, polyline_distance, to_uint16
+import gen_island
+from gen_island import FORK, LANDMARKS, PADS, RIVER, fbm, generate, polyline_distance, to_uint16
 
 # Small grid keeps the tests fast; the layout is in fractions, so it holds at any size.
 W, H = 400, 300
@@ -75,6 +76,30 @@ def test_capital_is_beside_the_river(elev):
     assert (elev[r - k : r + k, c - k : c + k] < 0).any()
     assert at(elev, "capital") > 0
     assert all(FORK in branch for branch in RIVER)
+
+
+@pytest.mark.parametrize("name", PADS)
+def test_landmark_pad_is_flat_and_keeps_the_centre(elev, monkeypatch, name):
+    x, y = LANDMARKS[name]
+    yy, xx = np.mgrid[0:H, 0:W]
+    inner = np.hypot(xx / (W - 1) - x, (yy / (H - 1) - y) * H / W) < PADS[name][0] * 0.9
+    assert np.ptp(elev[inner]) < 0.5  # metres: level ground for the models
+    # Regression: the pad levels to the centre's own elevation, so landmarks.json (the map pins) does not move.
+    monkeypatch.setattr(gen_island, "PADS", {})
+    assert at(elev, name) == pytest.approx(at(generate(seed=7, width_px=W, height_px=H), name))
+
+
+def test_pads_keep_heightmap_json(monkeypatch):
+    # Regression: heightmap.json (every landmark's elevation and the min/max that normalise the PNG) feeds the map
+    # pins in regions.ts, so the pads must not change any of it. Full size, the real seed: what main() writes.
+    def meta(e):
+        _, lo, hi = to_uint16(e)
+        rows, cols = e.shape
+        return lo, hi, [e[round(y * (rows - 1)), round(x * (cols - 1))] for x, y in LANDMARKS.values()]
+
+    with_pads = meta(generate(seed=21))
+    monkeypatch.setattr(gen_island, "PADS", {})
+    assert with_pads == meta(generate(seed=21))
 
 
 def test_polyline_distance():

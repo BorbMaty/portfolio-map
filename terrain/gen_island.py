@@ -46,6 +46,13 @@ LANDMARKS: dict[str, tuple[float, float]] = {
     "harbor": (0.53, 0.75),  # east of the river mouth, on the bay
 }
 
+# Flat pads under the landmark models (terrain/landmarks.py): inner radius (fully flat) as a fraction of the map width.
+# The diorama-scale buildings (sites.py) would otherwise sit half-buried on the slope. Sized to each site's footprint:
+# the Homestead (yard + field) reaches 1.33 km from its centre (0.022 = 1.41 km), the Watchtower 0.17 km
+# (0.004 = 0.26 km). Each pad blends back to the natural ground over `blend` times its inner radius: the Watchtower's
+# ridge needs a long blend, or the ring around its small pad is steeper than the ridge and renders as a rock band.
+PADS: dict[str, tuple[float, float]] = {"homestead": (0.022, 1.2), "watchtower": (0.004, 3.0)}  # (inner radius, blend)
+
 # River: two branches meet at the fork beside the Capital, then one course runs south into the bay.
 FORK = (0.50, 0.50)
 RIVER = [
@@ -190,6 +197,16 @@ def generate(seed: int, width_px: int = WIDTH_PX, height_px: int = HEIGHT_PX) ->
     # Harbor for some seeds). The dry patch (0.01) is narrower than the Capital's 0.025 distance from the fork.
     channel = np.exp(-((d / 0.0035) ** 2)) * (1 - dry)
     elevation = elevation * (1 - 0.85 * valley)
+    # Landmark pads: level the ground to the elevation at the landmark itself, so the centre (and with it the render
+    # position in landmarks.json) does not move. Smoothstep from the flat inner disc out to the natural ground.
+    # After the valley, which would tilt a pad near the river; before the channel, which `dry` keeps off the pad.
+    for name, (r_in, blend) in PADS.items():
+        lx, ly = LANDMARKS[name]
+        centre = elevation[round(ly * (height_px - 1)), round(lx * (width_px - 1))]
+        r = np.hypot(x - lx, (y - ly) * aspect)
+        t = np.clip((r_in * (1 + blend) - r) / (r_in * blend), 0, 1)
+        pad = t * t * (3 - 2 * t)
+        elevation = elevation * (1 - pad) + centre * pad
     elevation = elevation * (1 - channel) - 4 * channel
 
     # Sea floor: smooth (little noise) so the water reads as calm; deeper away from the coast.
