@@ -7,7 +7,8 @@ that forks at the Capital and reaches the sea through the bay.
 
 Writes to tiles-src/ (git-ignored):
   - heightmap.png   16-bit greyscale, 0 = lowest point, 65535 = highest
-  - heightmap.json  ground size, elevation range, sea level and landmark spots, read by scene.py
+  - roads.png       8-bit road mask (255 = road) at ROAD_MASK_SCALE x the heightmap size, for the terrain material
+  - heightmap.json  ground size, elevation range, sea level, landmark spots and bridge spots, read by scene.py
 
 Usage: uv run --project terrain terrain/gen_island.py [--seed 7]
 """
@@ -51,7 +52,15 @@ LANDMARKS: dict[str, tuple[float, float]] = {
 # the Homestead (yard + field) reaches 1.33 km from its centre (0.022 = 1.41 km), the Watchtower 0.17 km
 # (0.004 = 0.26 km). Each pad blends back to the natural ground over `blend` times its inner radius: the Watchtower's
 # ridge needs a long blend, or the ring around its small pad is steeper than the ridge and renders as a rock band.
-PADS: dict[str, tuple[float, float]] = {"homestead": (0.022, 1.2), "watchtower": (0.004, 3.0)}  # (inner radius, blend)
+# The Capital's walls and gate towers reach 0.86 km (0.014 = 0.90 km). The Observatory's terrace reaches 0.32 km
+# (0.0052 = 0.33 km); its blend must stop short of the map's highest point, 0.55 km away, or the pad would lower the
+# maximum that normalises heightmap.png and shift every map pin (tests/test_gen_island.py checks this).
+PADS: dict[str, tuple[float, float]] = {  # (inner radius, blend)
+    "homestead": (0.022, 1.2),
+    "watchtower": (0.004, 3.0),
+    "capital": (0.014, 1.5),
+    "observatory": (0.0052, 0.6),
+}
 
 # River: two branches meet at the fork beside the Capital, then one course runs south into the bay.
 FORK = (0.50, 0.50)
@@ -60,6 +69,20 @@ RIVER = [
     [(0.30, 0.14), (0.40, 0.36), FORK],  # from the north-west hills
     [FORK, (0.47, 0.66), (0.46, 0.84)],  # to the bay
 ]
+
+# Roads from the Capital out to four landmarks: the About page's skills lead somewhere (ML/CV to the Watchtower,
+# XR to the Homestead, full-stack to the Village, and the Harbor for contact). One mid waypoint each keeps them off a
+# ruler line; the Village road swings south of the fork to cross the river once, below the confluence. Painted into
+# the terrain material (roads.png), so they follow the ground; bridges go where they cross water (water_crossings).
+ROADS: dict[str, list[tuple[float, float]]] = {
+    "watchtower": [LANDMARKS["capital"], (0.64, 0.46), LANDMARKS["watchtower"]],
+    # Ends at the farmyard's south-west corner (sites.YARD at 20x), not at the site centre: that runs into the barn.
+    "homestead": [LANDMARKS["capital"], (0.59, 0.60), (0.632, 0.6375)],
+    "harbor": [LANDMARKS["capital"], (0.535, 0.65), LANDMARKS["harbor"]],
+    "village": [LANDMARKS["capital"], (0.44, 0.56), (0.36, 0.45), LANDMARKS["village"]],
+}
+ROAD_HALF_WIDTH_M = 25.0  # a 50 m band: ~6 px at 8192, like the 20x diorama buildings, not a true 5 m lane
+ROAD_MASK_SCALE = 2  # roads.png is 2x the heightmap (20 m/px): at 40 m/px a road would be a one-pixel smear
 
 
 def fbm(shape: tuple[int, int], cells: int, octaves: int, rng: np.random.Generator) -> np.ndarray:
@@ -216,6 +239,63 @@ def generate(seed: int, width_px: int = WIDTH_PX, height_px: int = HEIGHT_PX) ->
     return np.where(land > 0, land_elevation, sea_floor)
 
 
+def road_mask(width_px: int, height_px: int) -> np.ndarray:
+    """Mask of the ROADS: 255 on the road, fading to 0 over a quarter of a road width past its edge.
+
+    Args:
+        width_px, height_px: mask size (the heightmap size times ROAD_MASK_SCALE).
+
+    Returns:
+        uint8 array (height_px, width_px).
+    """
+    aspect = height_px / width_px
+    y, x = np.mgrid[0:height_px, 0:width_px]
+    x, y = x / (width_px - 1), y / (height_px - 1)
+    d = np.full((height_px, width_px), np.inf)
+    for points in ROADS.values():
+        d = np.minimum(d, polyline_distance(x, y, points, aspect))
+    half = ROAD_HALF_WIDTH_M / (WIDTH_PX * PIXEL_M)  # in map-width units, like d
+    return np.round(np.clip((1.5 * half - d) / (0.5 * half), 0, 1) * 255).astype(np.uint8)
+
+
+def water_crossings(elev_m: np.ndarray, points: list[tuple[float, float]], step_m: float = 10.0) -> list[dict]:
+    """Where a road crosses water (river channel or sea), as bridge spots.
+
+    Walks the road every step_m and groups consecutive samples below sea level into one crossing.
+
+    Args:
+        elev_m: elevation grid in metres (generate()), PIXEL_M per pixel.
+        points: the road as (x, y) heightmap fractions.
+        step_m: sampling distance along the road, metres.
+
+    Returns:
+        One dict per crossing: x, y (heightmap fractions of its middle), span_m (bank to bank plus a step at each
+        end, metres) and yaw_deg (road direction in the scene, degrees counter-clockwise from east).
+    """
+    rows, cols = elev_m.shape
+    w_m, h_m = cols * PIXEL_M, rows * PIXEL_M
+    samples = []  # (x, y, wet, yaw_deg)
+    for (x0, y0), (x1, y1) in pairwise(points):
+        dx_m, dy_m = (x1 - x0) * w_m, (y1 - y0) * h_m
+        n = max(1, int(np.hypot(dx_m, dy_m) // step_m))
+        yaw = float(np.degrees(np.arctan2(-dy_m, dx_m)))  # heightmap y runs south, the scene's y north
+        for i in range(n):
+            x, y = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+            samples.append((x, y, elev_m[round(y * (rows - 1)), round(x * (cols - 1))] < SEA_LEVEL_M, yaw))
+    crossings, run = [], []
+    for sample in [*samples, (0, 0, False, 0)]:  # a dry sentinel closes a crossing at the road's end
+        if sample[2]:
+            run.append(sample)
+        elif run:
+            (xa, ya, _, _), (xb, yb, _, _), (xm, ym, _, yaw) = run[0], run[-1], run[len(run) // 2]
+            span = float(np.hypot((xb - xa) * w_m, (yb - ya) * h_m)) + 2 * step_m
+            # The middle sample, not the chord's midpoint: it stays on the road, and its leg's direction holds,
+            # even where a crossing straddles a bend.
+            crossings.append({"x": xm, "y": ym, "span_m": span, "yaw_deg": yaw})
+            run = []
+    return crossings
+
+
 def to_uint16(elev_m: np.ndarray) -> tuple[np.ndarray, float, float]:
     """Stretch elevations to the full 16-bit range. Returns (heightmap, min_m, max_m).
 
@@ -239,8 +319,9 @@ def main() -> None:
     heightmap, lo, hi = to_uint16(elevation)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     Image.fromarray(heightmap).save(OUT_DIR / "heightmap.png")  # uint16 array -> 16-bit greyscale PNG
-
     rows, cols = heightmap.shape
+    Image.fromarray(road_mask(cols * ROAD_MASK_SCALE, rows * ROAD_MASK_SCALE)).save(OUT_DIR / "roads.png")
+
     meta = {
         "seed": seed,
         "pixels": {"width": cols, "height": rows},
@@ -252,6 +333,9 @@ def main() -> None:
             name: {"x": x, "y": y, "elevation_m": float(elevation[round(y * (rows - 1)), round(x * (cols - 1))])}
             for name, (x, y) in LANDMARKS.items()
         },
+        # Roads (for the Capital's gates) and bridge spots where they cross water, for landmarks.py.
+        "roads": ROADS,
+        "bridges": [{"road": road, **c} for road, points in ROADS.items() for c in water_crossings(elevation, points)],
     }
     (OUT_DIR / "heightmap.json").write_text(json.dumps(meta, indent=2))
     log.info("seed %d: %dx%d px, %.0f to %.0f m", seed, cols, rows, lo, hi)

@@ -78,7 +78,10 @@ Status: `[x]` done · `[ ]` open.
       Drafts approved by Mara 2026-11-29. Changed in the drafts: the Watchtower got a timber gallery and a red
       pyramid roof (the plain stone tower was lost on the ridge at the fly-to zoom); the 9 pennants and the
       trailer were dropped (1-5 px on the map).
-    - [ ] 3.1a-2 Observatory + Capital.
+    - [ ] 3.1a-2 Observatory (verdigris dome on the summit, orrery, ok/warning/fault lamps) + Capital (walled town,
+      academy hall with clock tower, a gate per road). Roads from the Capital to the Watchtower, Homestead, Village
+      and Harbor painted into the terrain (`roads.png`), with a bridge wherever one crosses water; the Watchtower
+      beacons now stand beside its road. Drafts approved by Mara 2026-11-29.
     - [ ] 3.1a-3 Harbor + Village + Harvest Fields (crop strips in the terrain material, no model).
     Draft projects (Observatory, Harvest Fields) are modelled now and covered by fog (3.2) until published.
   - [ ] **3.1b** Final ~8192 px render: Poly Haven (CC0) terrain and landmark materials, rivers.

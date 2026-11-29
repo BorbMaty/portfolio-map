@@ -32,6 +32,17 @@ MATERIALS: dict[str, tuple[tuple[float, float, float], float, tuple[float, float
     "Lit_Lantern": ((0.75, 0.55, 0.25), 0.3, (1.0, 0.70, 0.35)),
     "Lit_Beacon": ((0.80, 0.30, 0.05), 0.6, (1.0, 0.45, 0.10)),
     "Lit_Window": ((0.10, 0.12, 0.15), 0.2, (1.0, 0.75, 0.40)),
+    "Lit_Slit": ((0.06, 0.06, 0.08), 0.5, (1.0, 0.80, 0.50)),  # the dome's open shutter: dark by day, glows at night
+    # The digital twin's status lamps: vivid by day too, so they read as signals and not as decoration.
+    "Lit_Ok": ((0.10, 0.60, 0.15), 0.3, (0.2, 1.0, 0.3)),
+    "Lit_Warn": ((0.85, 0.55, 0.05), 0.3, (1.0, 0.65, 0.1)),
+    "Lit_Fault": ((0.75, 0.08, 0.05), 0.3, (1.0, 0.15, 0.1)),
+    "Verdigris": ((0.20, 0.42, 0.34), 0.5, None),  # weathered copper dome: reads against the snow on the peak
+    "Brass": ((0.55, 0.40, 0.12), 0.3, None),
+    "Paving": ((0.48, 0.44, 0.38), 0.9, None),
+    "Street": ((0.20, 0.17, 0.13), 0.95, None),  # the town's packed-earth floor, darker than the square
+    "Slate": ((0.10, 0.11, 0.13), 0.6, None),  # the academy's roofs: dark, so they stand out among the red ones
+    "ClockFace": ((0.85, 0.85, 0.80), 0.5, None),
     # TractorVR's Env_* materials (only names in the FBX), as flat colours close to their textures.
     "Env_Plaster": ((0.80, 0.79, 0.74), 0.9, None),
     "Env_PlasterBase": ((0.30, 0.35, 0.40), 0.9, None),
@@ -167,7 +178,8 @@ def part(
 
     Args:
         root: parent empty (site_root).
-        kind: "box", "cyl" or "cone" (cone: apex up, base `size` x/y).
+        kind: "box", "cyl", "cone" (apex up, base `size` x/y), "sphere" or "ring" (a flat torus: `size` x is its
+            outer diameter, z its thickness; x and y must match).
         centre: centre of the part's bounding box, model metres.
         size: full extent along x, y, z, model metres.
         mat: MATERIALS name.
@@ -186,14 +198,69 @@ def part(
         bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=0.5, depth=1)
     elif kind == "cone":
         bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=0.5, depth=1)
+    elif kind == "sphere":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=2 * verts, ring_count=verts, radius=0.5)
+    elif kind == "ring":
+        # Built at its true size: scaling a torus would squash its tube.
+        bpy.ops.mesh.primitive_torus_add(
+            major_segments=4 * verts, minor_segments=6, major_radius=(size[0] - size[2]) / 2, minor_radius=size[2] / 2
+        )
     else:
         raise ValueError(f"unknown part kind {kind}")
     ob = bpy.context.active_object
     ob.parent = root  # identity parent inverse: location, rotation and scale are in the root's (metre) space
-    ob.location, ob.scale = centre, size
+    ob.location, ob.scale = centre, (1, 1, 1) if kind == "ring" else size
     ob.rotation_euler.z = math.radians(yaw_deg)
     ob.data.materials.append(material(mat))
     return ob
+
+
+def pyramid(root: bpy.types.Object, base: tuple[float, float, float], side: float, height: float, mat: str) -> None:
+    """Square pyramid roof (or spire) under `root`.
+
+    Args:
+        root: parent empty (site_root).
+        base: centre of the roof's base, model metres.
+        side: side of the square base, model metres.
+        height: base to apex, model metres.
+        mat: MATERIALS name.
+    """
+    # A four-sided cone is a pyramid; its corners sit on the radius, so the side is size / sqrt(2), and a 45 degree
+    # turn squares it with the walls.
+    d = side * math.sqrt(2)
+    part(root, "cone", (base[0], base[1], base[2] + height / 2), (d, d, height), mat, yaw_deg=45, verts=4)
+
+
+def gable(
+    root: bpy.types.Object,
+    centre: tuple[float, float, float],
+    length: float,
+    width: float,
+    rise: float,
+    mat: str,
+    yaw_deg: float = 0.0,
+) -> None:
+    """Pitched roof: a triangular prism with its ridge along the local x axis.
+
+    Args:
+        root: parent empty (site_root).
+        centre: middle of the roof's base (the eaves level), model metres.
+        length: along the ridge, model metres.
+        width: eave to eave, model metres.
+        rise: eaves to ridge, model metres.
+        mat: MATERIALS name.
+        yaw_deg: turn about z, degrees.
+    """
+    lx, wy = length / 2, width / 2
+    verts = [(-lx, -wy, 0), (lx, -wy, 0), (lx, 0, rise), (-lx, 0, rise), (-lx, wy, 0), (lx, wy, 0)]
+    faces = [(0, 1, 2, 3), (4, 3, 2, 5), (0, 3, 4), (1, 5, 2), (0, 4, 5, 1)]
+    mesh = bpy.data.meshes.new("Gable")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(material(mat))
+    ob = bpy.data.objects.new("Gable", mesh)
+    bpy.context.collection.objects.link(ob)
+    ob.parent, ob.location = root, centre
+    ob.rotation_euler.z = math.radians(yaw_deg)
 
 
 def fetch_fbx(name: str, cache: Path) -> Path:
@@ -290,28 +357,26 @@ def tower(root: bpy.types.Object) -> None:
         fx, fy = faces[face]
         size = (0.3, 5.0, 2.0) if fx else (5.0, 0.3, 2.0)
         part(root, "box", (fx * g / 2, fy * g / 2, top + gh / 2), size, "Lit_Lantern")
-    # Roof: a four-sided cone is a pyramid; its corners sit on the radius, so the side is size / sqrt(2), and a
-    # 45 degree turn squares it with the walls.
-    r, rh = sites.ROOF_SIDE_M * math.sqrt(2), sites.ROOF_HEIGHT_M
-    part(root, "cone", (0, 0, top + gh + rh / 2), (r, r, rh), "Env_RoofTiles", yaw_deg=45, verts=4)
+    pyramid(root, (0, 0, top + gh), sites.ROOF_SIDE_M, sites.ROOF_HEIGHT_M, "Env_RoofTiles")
     # Beacon basket on the apex.
-    apex = top + gh + rh
+    apex = top + gh + sites.ROOF_HEIGHT_M
     part(root, "cyl", (0, 0, apex + 0.5), (1.6, 1.6, 1.0), "Iron", verts=8)
     part(root, "cone", (0, 0, apex + 1.6), (1.4, 1.4, 1.6), "Lit_Beacon", verts=6)
 
 
 def build_watchtower(
-    terrain: bpy.types.Object, spot: tuple[float, float], capital: tuple[float, float], size_km: tuple[float, float]
+    terrain: bpy.types.Object, spot: tuple[float, float], road: list, size_km: tuple[float, float]
 ) -> None:
-    """PrinterMonitor: the tower on the ridge, and its signal beacons stepping down toward the Capital.
+    """PrinterMonitor: the tower on the ridge, and its signal beacons beside the road down to the Capital.
 
     Args:
         terrain: the displaced terrain object.
-        spot, capital: (x, y) heightmap fractions of the Watchtower and the Capital.
+        spot: (x, y) heightmap fractions of the Watchtower.
+        road: the Watchtower road's waypoints (heightmap.json "roads"), Capital first.
         size_km: (width, height) of the ground, km.
     """
     tower(site_root("LM_watchtower", terrain, *spot, size_km))
-    for i, (x, y) in enumerate(sites.beacon_spots(spot, capital, *size_km)):
+    for i, (x, y) in enumerate(sites.beacon_spots(road, *size_km)):
         # Off the pad, on the slope: settle each cairn on the lowest ground under it.
         cairn = site_root(f"LM_watchtower_beacon{i}", terrain, x, y, size_km, half_m=2.0)
         part(cairn, "cyl", (0, 0, 1.0), (4.0, 4.0, 4.0), "StoneDark", verts=8)
@@ -319,15 +384,147 @@ def build_watchtower(
         part(cairn, "cone", (0, 0, 4.4), (1.6, 1.6, 1.6), "Lit_Beacon", verts=6)
 
 
+def build_observatory(terrain: bpy.types.Object, spot: tuple[float, float], size_km: tuple[float, float]) -> None:
+    """Solar System digital twin: a domed observatory on the peak, an orrery beside it, three status lamps.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Observatory.
+        size_km: (width, height) of the ground, km.
+    """
+    root = site_root("LM_observatory", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
+    th = sites.TERRACE_HEIGHT_M
+    part(root, "cyl", (0, 0, th / 2 - 1.0), (2 * sites.TERRACE_RADIUS_M,) * 2 + (th + 2.0,), "StoneDark", verts=8)
+    drum_top = th + sites.DRUM_HEIGHT_M
+    drum = (2 * sites.DRUM_RADIUS_M,) * 2 + (sites.DRUM_HEIGHT_M,)
+    part(root, "cyl", (0, 0, th + sites.DRUM_HEIGHT_M / 2), drum, "Stone", verts=24)
+    # The dome is a whole sphere centred at the drum's top: its lower half sinks into the drum, a slightly wider
+    # sphere than the drum, so its widest band shows as a lip over the drum's rim, as on a real observatory.
+    part(root, "sphere", (0, 0, drum_top), (2 * sites.DOME_RADIUS_M,) * 3, "Verdigris", verts=16)
+    # Open shutter: a dark band from the top of the dome down its south side, where the map's camera looks.
+    r = sites.DOME_RADIUS_M
+    part(root, "box", (0, -r / 2, drum_top + r * 0.62), (sites.SLIT_WIDTH_M, r * 1.1, r * 0.8), "Lit_Slit")
+    # Orrery: brass orbits around a brass sun, a planet on each; on a low stone plinth.
+    ox, oy = sites.ORRERY_CENTRE_M
+    z = th + 0.9
+    part(root, "cyl", (ox, oy, th + 0.4), (sites.ORRERY_PLINTH_M, sites.ORRERY_PLINTH_M, 0.8), "StoneDark", verts=16)
+    part(root, "sphere", (ox, oy, z + 0.3), (1.2, 1.2, 1.2), "Brass", verts=8)
+    for ring_r, planet_r, angle in sites.ORRERY_ORBITS:
+        part(root, "ring", (ox, oy, z), (2 * ring_r + 0.12, 2 * ring_r + 0.12, 0.12), "Brass")
+        a = math.radians(angle)
+        planet = (ox + ring_r * math.cos(a), oy + ring_r * math.sin(a), z)
+        part(root, "sphere", planet, (2 * planet_r,) * 3, "Brass", verts=8)
+    # Status lamps on posts: ok, warning, fault.
+    for (x, y), lamp in zip(sites.LAMP_SPOTS_M, sites.LAMPS, strict=True):
+        part(root, "cyl", (x, y, th + 1.5), (0.25, 0.25, 3.0), "Iron", verts=6)
+        part(root, "sphere", (x, y, th + 3.3), (1.0, 1.0, 1.0), lamp, verts=8)
+
+
+def build_capital(
+    terrain: bpy.types.Object, spot: tuple[float, float], roads: dict[str, list], size_km: tuple[float, float]
+) -> None:
+    """About: a walled town at the crossroads, the academy hall and clock tower on its square, a gate per road.
+
+    Args:
+        terrain: the displaced terrain object.
+        spot: (x, y) heightmap fractions of the Capital.
+        roads: road name -> waypoints (heightmap.json "roads"), for the gate directions.
+        size_km: (width, height) of the ground, km.
+    """
+    root = site_root("LM_capital", terrain, *spot, size_km)  # on its pad (gen_island.PADS)
+    gates = sites.gate_yaws(roads, *size_km)
+
+    # Town floor inside the wall (the ring streets), then the square and the hall. The hall's windows face the square
+    # (south), toward the camera; they light up at night.
+    floor = (2 * sites.WALL_RADIUS_M,) * 2 + (0.6,)
+    part(root, "cyl", (0, 0, -0.2), floor, "Street", verts=sites.WALL_SEGMENTS)
+    x0, y0, x1, y1 = sites.SQUARE
+    part(root, "box", ((x0 + x1) / 2, (y0 + y1) / 2, 0.1), (x1 - x0, y1 - y0, 0.4), "Paving")
+    x0, y0, x1, y1 = sites.HALL
+    hx, hy, hl, hw = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    part(root, "box", (hx, hy, 4.0), (hl, hw, 8.0), "Env_PlasterHouse")
+    gable(root, (hx, hy, 8.0), hl + 2 * sites.HALL_EAVE_M, hw + 2 * sites.HALL_EAVE_M, 4.5, "Slate")
+    for i in range(7):
+        part(root, "box", (x0 + 2.0 + i * (hl - 4.0) / 6, y0 - 0.05, 5.0), (1.2, 0.2, 2.0), "Lit_Window")
+    # Clock tower in the middle of the hall, rising through its roof; a clock face on each side; a slate spire.
+    side, top = sites.CLOCK_TOWER_M
+    part(root, "box", (hx, hy, top / 2), (side, side, top), "Stone")
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        size = (0.2, 3.0, 3.0) if dx else (3.0, 0.2, 3.0)
+        part(root, "box", (hx + dx * side / 2, hy + dy * side / 2, top - 3.0), size, "ClockFace")
+    pyramid(root, (hx, hy, top), side + 0.6, 12.0, "Slate")
+
+    # Houses in rings, red roofs over plastered walls in the village colours.
+    walls = ("Env_PlasterVillage", "Env_PlasterHouse", "Env_Plaster")
+    d = sites.HOUSE_DEPTH_M
+    for i, (x, y, yaw, length) in enumerate(sites.houses(gates)):
+        part(root, "box", (x, y, 2.0), (length, d, 4.0), walls[i % len(walls)], yaw_deg=yaw)
+        along, across = sites.HOUSE_ROOF_EXTRA_M
+        gable(root, (x, y, 4.0), length + along, d + across, 3.5, "Env_RoofTiles", yaw_deg=yaw)
+
+    # Ring wall in straight segments, open where a road leaves; a gate tower over each opening.
+    r, n = sites.WALL_RADIUS_M, sites.WALL_SEGMENTS
+    seg_len = 2 * r * math.sin(math.pi / n) + 0.3  # chord, plus a little overlap so the corners close
+    seg = (seg_len, sites.WALL_THICK_M, sites.WALL_HEIGHT_M + 1.0)  # 1 m sunk into the ground
+    towers = []
+    for k in range(n):
+        a = 360 * (k + 0.5) / n
+        # Leave out only the segment each road passes through; its gate tower (8 m, wider than the 7.5 m segment)
+        # stands in its place, at the segment's own angle: at the road's angle it left a strip of the hole open.
+        if any(sites.angle_gap_deg(a, g) < 180 / n for g in gates):
+            towers.append(a)
+            continue
+        t = math.radians(a)
+        part(root, "box", (r * math.cos(t), r * math.sin(t), sites.WALL_HEIGHT_M / 2 - 0.5), seg, "StoneDark",
+             yaw_deg=a + 90)  # fmt: skip
+    g = sites.GATE_TOWER_M
+    for a in towers:
+        t = math.radians(a)
+        x, y = r * math.cos(t), r * math.sin(t)
+        part(root, "box", (x, y, 5.5), (g, g, 12.0), "Stone", yaw_deg=a)
+        pyramid(root, (x, y, 11.5), g + 0.8, 7.0, "Env_RoofTiles")
+
+
+def build_bridges(terrain: bpy.types.Object, bridges: list[dict], size_km: tuple[float, float]) -> None:
+    """A stone bridge at each spot where a road crosses water (heightmap.json "bridges").
+
+    Args:
+        terrain: the displaced terrain object.
+        bridges: dicts with x, y (heightmap fractions), span_m (map metres) and yaw_deg.
+        size_km: (width, height) of the ground, km.
+    """
+    for i, b in enumerate(bridges):
+        root = site_root(f"LM_bridge{i}", terrain, b["x"], b["y"], size_km)
+        # span_m is in map metres; the model is drawn DIORAMA times larger, so it is span / DIORAMA model metres.
+        span = b["span_m"] / sites.DIORAMA
+        yaw = math.radians(b["yaw_deg"])
+        half_km = span * sites.KM_PER_M / 2
+        # Deck level: the higher bank, so neither end is buried in it.
+        x, y = root.location.x, root.location.y
+        root.location.z = max(
+            ground_km(terrain, x + s * math.cos(yaw) * half_km, y + s * math.sin(yaw) * half_km) for s in (-1, 1)
+        )
+        part(root, "box", (0, 0, 0.3), (span + 2.0, 4.0, 1.0), "Stone", yaw_deg=b["yaw_deg"])
+        for side in (-1, 1):  # parapets
+            dx, dy = -math.sin(yaw) * side * 1.8, math.cos(yaw) * side * 1.8
+            part(root, "box", (dx, dy, 1.2), (span + 2.0, 0.4, 0.8), "StoneDark", yaw_deg=b["yaw_deg"])
+        for s in (-1 / 6, 1 / 6):  # two piers down into the water
+            px, py = math.cos(yaw) * span * s, math.sin(yaw) * span * s
+            part(root, "box", (px, py, -3.0), (1.6, 4.4, 6.0), "StoneDark", yaw_deg=b["yaw_deg"])
+
+
 def build_all(terrain: bpy.types.Object, meta: dict, cache: Path) -> None:
     """Build every modelled landmark at its spot in heightmap.json.
 
     Args:
         terrain: the displaced terrain object.
-        meta: contents of heightmap.json (ground size, landmark spots).
+        meta: contents of heightmap.json (ground size, landmark spots, roads, bridges).
         cache: folder for downloaded assets (git-ignored tiles-src/).
     """
     size_km = (meta["size_m"]["width"] / 1000, meta["size_m"]["height"] / 1000)
     spot = {name: (lm["x"], lm["y"]) for name, lm in meta["landmarks"].items()}
     build_homestead(terrain, spot["homestead"], size_km, cache)
-    build_watchtower(terrain, spot["watchtower"], spot["capital"], size_km)
+    build_watchtower(terrain, spot["watchtower"], meta["roads"]["watchtower"], size_km)
+    build_observatory(terrain, spot["observatory"], size_km)
+    build_capital(terrain, spot["capital"], meta["roads"], size_km)
+    build_bridges(terrain, meta["bridges"], size_km)

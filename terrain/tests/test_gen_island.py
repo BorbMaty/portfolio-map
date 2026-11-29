@@ -4,7 +4,23 @@ import numpy as np
 import pytest
 
 import gen_island
-from gen_island import FORK, LANDMARKS, PADS, RIVER, fbm, generate, polyline_distance, to_uint16
+import sites
+from gen_island import (
+    FORK,
+    HEIGHT_PX,
+    LANDMARKS,
+    PADS,
+    RIVER,
+    ROAD_MASK_SCALE,
+    ROADS,
+    WIDTH_PX,
+    fbm,
+    generate,
+    polyline_distance,
+    road_mask,
+    to_uint16,
+    water_crossings,
+)
 
 # Small grid keeps the tests fast; the layout is in fractions, so it holds at any size.
 W, H = 400, 300
@@ -100,6 +116,45 @@ def test_pads_keep_heightmap_json(monkeypatch):
     with_pads = meta(generate(seed=21))
     monkeypatch.setattr(gen_island, "PADS", {})
     assert with_pads == meta(generate(seed=21))
+
+
+def test_roads_run_from_the_capital_to_their_landmarks():
+    # Each road ends at its landmark, or inside a modelled site's reach (the Homestead's ends at the yard).
+    for name, points in ROADS.items():
+        assert points[0] == LANDMARKS["capital"]
+        (ex, ey), (lx, ly) = points[-1], LANDMARKS[name]
+        reach_km = sites.REACH_M.get(name, 0.0) * sites.KM_PER_M
+        assert np.hypot((ex - lx) * 64.0, (ey - ly) * 48.0) <= reach_km + 1e-9
+
+
+def test_road_mask_marks_the_roads_only():
+    # The real mask size (20 m/px): a pixel centre is at most 14 m off the centreline, inside the 25 m half width.
+    w, h = WIDTH_PX * ROAD_MASK_SCALE, HEIGHT_PX * ROAD_MASK_SCALE
+    m = road_mask(w, h)
+    assert m.dtype == np.uint8
+    for points in ROADS.values():
+        (x0, y0), (x1, y1) = points[0], points[1]
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2  # the middle of each road's first leg is road
+        assert m[round(my * (h - 1)), round(mx * (w - 1))] == 255
+    assert m[5, 5] == 0 and 0.001 < (m > 0).mean() < 0.05  # the corner is not, and roads are a thin network
+
+
+def test_water_crossings_finds_each_crossing():
+    # A 1 x 50 px strip, 40 m/px: land, then water from px 20 to 29 (400 m), then land.
+    elev = np.ones((1, 50))
+    elev[0, 20:30] = -2
+    (c,) = water_crossings(elev, [(0.0, 0.0), (1.0, 0.0)], step_m=10)
+    assert c["x"] == pytest.approx(24.5 / 49, abs=0.01)
+    assert 380 <= c["span_m"] <= 440  # bank to bank, plus a step at each end
+    assert c["yaw_deg"] == pytest.approx(0)  # heading east
+    assert water_crossings(np.ones((1, 50)), [(0.0, 0.0), (1.0, 0.0)]) == []
+
+
+def test_real_roads_cross_only_rivers():
+    # On the real map (seed 21): every crossing is a river, not the sea, and the Village road does cross.
+    crossings = {name: water_crossings(generate(seed=21), points) for name, points in ROADS.items()}
+    assert crossings["village"]
+    assert all(c["span_m"] < 400 for cs in crossings.values() for c in cs)
 
 
 def test_polyline_distance():
