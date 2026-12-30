@@ -73,6 +73,13 @@ test('internal links resolve directly, without redirects', async ({ page, reques
   }
 });
 
+test('the footer links to the privacy note', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/about\/#privacy$/);
+  await expect(page.getByRole('heading', { name: 'Privacy' })).toBeInViewport();
+});
+
 test('/cv has exactly one h1', async ({ page }) => {
   await page.goto('/cv/');
   await expect(page.locator('h1')).toHaveCount(1);

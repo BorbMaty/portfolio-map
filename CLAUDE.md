@@ -26,7 +26,7 @@ Full plan: `docs/PLAN.md`. Phases and gates: `docs/ROADMAP.md` (one PR per phase
 ## Performance budget
 - Landing page < 300 KB transferred before the map image.
 - First map view < 800 KB of tiles (phase 2).
-- Lighthouse mobile: performance >= 0.9, accessibility >= 0.95 on `/` and `/cv`.
+- Lighthouse mobile: performance >= 0.9, accessibility >= 0.95 on `/`, `/cv` and a project page.
 - Images AVIF/WebP via `astro:assets` with srcset; fonts self-hosted, `font-display: swap`, max 2 families.
 - Contrast >= 4.5:1 in both themes, visible focus, `prefers-reduced-motion` respected.
 
