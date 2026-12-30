@@ -1,7 +1,7 @@
 # Single source for /cv, /about, the contact section and cv.pdf.
 # Never invent facts here: unknowns stay TODO(Mara). Source: Mara's CV (Hungarian PDF, 2026-11), translated.
 name: Mátyás-Levente Borbáth
-headline: Software engineer — ML, XR, cloud
+headline: Computer science graduate — ML, XR, cloud
 location: Târgu Mureș, Romania
 email: borb.maty@yahoo.com
 links:
