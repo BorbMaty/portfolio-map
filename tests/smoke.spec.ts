@@ -77,7 +77,7 @@ test('the footer links to the privacy note', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(/\/about\/#privacy$/);
-  await expect(page.getByRole('heading', { name: 'Privacy' })).toBeInViewport();
+  await expect(page.locator('#privacy:target')).toHaveText('Privacy');
 });
 
 test('/cv has exactly one h1', async ({ page }) => {
