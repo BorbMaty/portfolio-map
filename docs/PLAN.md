@@ -139,14 +139,14 @@ src/
     projects/        tractor-vr.mdx, printer-monitor.mdx, agriculture-cnn.mdx,
                      solar-system.mdx, sapi-foglalo.mdx
     cv.yaml          education, skills, experience (feeds /cv and the PDF)
-    config.ts        content schema (title, region, weight, stack, metrics, links, media)
+    config.ts        content schema (title, regionId, weight, stack, metrics, links, media)
   map/
     realm.svg        layered map art (terrain, rivers, labels)
     regions.ts       region id → landmark position, project slug, zoom level
     MapIsland.tsx    pan/zoom, fly-to, fog of war, keyboard nav
   components/        Banner, StackChips, MetricRow, VideoPoster, ThemeToggle, JourneyPath (mobile)
   layouts/           Base.astro, ProjectPage.astro, CvPage.astro
-  pages/             index.astro, projects/[slug].astro, cv.astro, about.astro, 404.astro
+  pages/             [...lang]/{index,cv,about,projects/[slug]}.astro, 404.astro
 public/
   media/<slug>/      images (AVIF/WebP), posters, OG images
   fonts/

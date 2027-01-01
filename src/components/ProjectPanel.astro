@@ -8,12 +8,14 @@ import type { CollectionEntry } from 'astro:content';
 import { Image } from 'astro:assets';
 import VideoPoster from './VideoPoster.astro';
 import Gallery from './Gallery.astro';
+import { i18n } from '../lib/i18n';
 
 interface Props {
   project: CollectionEntry<'projects'>;
 }
 const { project } = Astro.props;
-const { title, region, pitch, metrics, stack, role, period, links, hero, gallery } = project.data;
+const { title, regionId, pitch, metrics, stack, role, period, links, hero, gallery } = project.data;
+const { t } = i18n(Astro.currentLocale);
 ---
 
 <article class="panel">
@@ -28,7 +30,7 @@ const { title, region, pitch, metrics, stack, role, period, links, hero, gallery
   </div>
 
   <header>
-    <p class="region">{region}</p>
+    <p class="region">{t.regions[regionId]}</p>
     <h1>{title}</h1>
     <p class="pitch">{pitch}</p>
   </header>
@@ -46,11 +48,11 @@ const { title, region, pitch, metrics, stack, role, period, links, hero, gallery
     )
   }
 
-  <ul class="chips" aria-label="Tech stack">
+  <ul class="chips" aria-label={t.project.stack}>
     {stack.map((s) => <li>{s}</li>)}
   </ul>
 
-  <p class="meta"><strong>Role:</strong> {role} · <strong>Period:</strong> {period}</p>
+  <p class="meta"><strong>{t.project.role}:</strong> {role} · <strong>{t.project.period}:</strong> {period}</p>
 
   <div class="body">
     <slot />
@@ -61,7 +63,7 @@ const { title, region, pitch, metrics, stack, role, period, links, hero, gallery
   {
     links.length > 0 && (
       <section class="links" aria-labelledby="links-heading">
-        <h2 id="links-heading">Links</h2>
+        <h2 id="links-heading">{t.project.links}</h2>
         <ul>
           {links.map((l) => (
             <li>

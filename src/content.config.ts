@@ -24,7 +24,6 @@ const projects = defineCollection({
     z.object({
       title: z.string(),
       slug: z.string().regex(/^[a-z0-9-]+$/, 'kebab-case only, used in /projects/<slug>'),
-      region: z.string(),
       regionId: z.enum(['homestead', 'watchtower', 'harvest-fields', 'observatory', 'village', 'keep']),
       weight: z.enum(['flagship', 'medium', 'small']),
       order: z.number(),

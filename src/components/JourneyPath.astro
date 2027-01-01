@@ -6,14 +6,16 @@
  * the night theme), zoomed and positioned with CSS: one small image, no tiles, no JS. Drafts are skipped (getLandmarks only returns published projects).
  */
 import { getProjects } from '../lib/content';
+import { i18n } from '../lib/i18n';
 import { CROP_ZOOM, cropPosition } from '../map/crop';
 import { getLandmarks } from '../map/landmarks';
 import { readMapImageSize } from '../map/mapImage';
 import { regions, JOURNEY } from '../map/regions';
 
 const projects = await getProjects();
-const landmarks = await getLandmarks();
+const landmarks = await getLandmarks(Astro.currentLocale);
 const { width, height } = readMapImageSize();
+const { t } = i18n(Astro.currentLocale);
 
 const stops = JOURNEY.flatMap((id) => {
   const l = landmarks.find((m) => m.id === id);
@@ -25,7 +27,7 @@ const stops = JOURNEY.flatMap((id) => {
 });
 ---
 
-<ol class="journey" aria-label="Journey through the realm">
+<ol class="journey" aria-label={t.home.journey}>
   {
     stops.map((s) => (
       <li>

@@ -1,0 +1,8 @@
+---
+import CvPage from '../../layouts/CvPage.astro';
+import { langPaths } from '../../lib/i18n';
+
+export const getStaticPaths = () => langPaths();
+---
+
+<CvPage />

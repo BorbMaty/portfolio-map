@@ -6,12 +6,14 @@
  */
 import Base from './Base.astro';
 import { cvPdfName, getCv, getProjects, isEmail, isUrl } from '../lib/content';
+import { i18n } from '../lib/i18n';
 
 const cv = await getCv();
 const projects = await getProjects();
+const { t, href } = i18n(Astro.currentLocale);
 ---
 
-<Base title="CV" description={`CV of ${cv.name}: ${cv.headline}.`} ogCard="cv">
+<Base title={t.cv.title} description={t.cv.description(cv.name, cv.headline)} ogCard="cv">
   <div class="cv">
     <header>
       <h1>{cv.name}</h1>
@@ -21,34 +23,34 @@ const projects = await getProjects();
         <li>{isEmail(cv.email) ? <a href={`mailto:${cv.email}`}>{cv.email}</a> : cv.email}</li>
         {cv.links.map((l) => <li>{isUrl(l.href) ? <a href={l.href}>{l.label}</a> : `${l.label}: ${l.href}`}</li>)}
       </ul>
-      <p class="no-print"><a href="/cv.pdf" download={cvPdfName(cv.name)}>Download CV (PDF)</a></p>
+      <p class="no-print"><a href="/cv.pdf" download={cvPdfName(cv.name)}>{t.downloadCv}</a></p>
     </header>
 
     <section aria-labelledby="cv-summary">
-      <h2 id="cv-summary">Summary</h2>
+      <h2 id="cv-summary">{t.cv.summary}</h2>
       <p>{cv.summary}</p>
     </section>
 
     <section aria-labelledby="cv-projects">
-      <h2 id="cv-projects">Projects</h2>
+      <h2 id="cv-projects">{t.cv.projects}</h2>
       {
         projects.map((p) => (
           <article class="item">
             <h3>
-              <a href={new URL(`/projects/${p.data.slug}/`, Astro.site).href}>{p.data.title}</a>
+              <a href={new URL(href(`/projects/${p.data.slug}/`), Astro.site).href}>{p.data.title}</a>
             </h3>
             <p>{p.data.pitch}</p>
             <p class="small">
               {p.data.metrics.slice(0, 2).map((m) => `${m.label}: ${m.value}`).join(' · ')}
             </p>
-            <p class="small">Stack: {p.data.stack.join(', ')}</p>
+            <p class="small">{t.cv.stack}: {p.data.stack.join(', ')}</p>
           </article>
         ))
       }
     </section>
 
     <section aria-labelledby="cv-experience">
-      <h2 id="cv-experience">Experience</h2>
+      <h2 id="cv-experience">{t.cv.experience}</h2>
       {
         cv.experience.map((e) => (
           <article class="item">
@@ -61,7 +63,7 @@ const projects = await getProjects();
     </section>
 
     <section aria-labelledby="cv-education">
-      <h2 id="cv-education">Education</h2>
+      <h2 id="cv-education">{t.cv.education}</h2>
       {
         cv.education.map((e) => (
           <article class="item">
@@ -76,7 +78,7 @@ const projects = await getProjects();
     {
       cv.publications.length > 0 && (
         <section aria-labelledby="cv-publications">
-          <h2 id="cv-publications">Publications</h2>
+          <h2 id="cv-publications">{t.cv.publications}</h2>
           {cv.publications.map((p) => (
             <article class="item">
               <h3>{p.title}</h3>
@@ -91,7 +93,7 @@ const projects = await getProjects();
     {
       cv.awards.length > 0 && (
         <section aria-labelledby="cv-awards">
-          <h2 id="cv-awards">Awards</h2>
+          <h2 id="cv-awards">{t.cv.awards}</h2>
           <ul>{cv.awards.map((a) => <li>{a.title} ({a.year})</li>)}</ul>
         </section>
       )
@@ -100,7 +102,7 @@ const projects = await getProjects();
     {
       cv.volunteering.length > 0 && (
         <section aria-labelledby="cv-volunteering">
-          <h2 id="cv-volunteering">Leadership and volunteering</h2>
+          <h2 id="cv-volunteering">{t.cv.volunteering}</h2>
           {cv.volunteering.map((e) => (
             <article class="item">
               <h3>{e.title}, {e.org}</h3>
@@ -113,12 +115,12 @@ const projects = await getProjects();
     }
 
     <section aria-labelledby="cv-skills">
-      <h2 id="cv-skills">Skills</h2>
+      <h2 id="cv-skills">{t.cv.skills}</h2>
       <ul>{cv.skills.map((s) => <li><strong>{s.group}:</strong> {s.items.join(', ')}</li>)}</ul>
     </section>
 
     <section aria-labelledby="cv-languages">
-      <h2 id="cv-languages">Languages</h2>
+      <h2 id="cv-languages">{t.cv.languages}</h2>
       <ul>{cv.languages.map((l) => <li>{l.name}: {l.level}</li>)}</ul>
     </section>
   </div>

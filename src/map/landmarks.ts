@@ -3,16 +3,22 @@
  * Harbor), with the label and link the map shows. Shared by the landing page and the project pages.
  */
 import { getProjects } from '../lib/content';
+import { i18n } from '../lib/i18n';
 import type { FogPatch, Landmark } from './MapIsland';
 import { regions } from './regions';
 
-/** All landmarks shown on the map, in regions.ts order. */
-export async function getLandmarks(): Promise<Landmark[]> {
+/**
+ * All landmarks shown on the map, in regions.ts order, named and linked in the page's language.
+ * @param locale `Astro.currentLocale`
+ */
+export async function getLandmarks(locale: string | undefined): Promise<Landmark[]> {
+  const { t, href } = i18n(locale);
   const projects = await getProjects();
   return regions.flatMap((r) => {
     const project = projects.find((p) => p.data.slug === r.projectSlug);
-    if (project) return [{ ...r, label: project.data.title, href: `/projects/${project.data.slug}/` }];
-    if (r.href) return [{ ...r, label: r.id === 'capital' ? 'About' : 'Contact', href: r.href }];
+    const name = t.regions[r.id];
+    if (project) return [{ ...r, name, label: project.data.title, href: href(`/projects/${project.data.slug}/`) }];
+    if (r.href) return [{ ...r, name, label: r.id === 'capital' ? t.about.title : t.nav.contact, href: href(r.href) }];
     return [];
   });
 }

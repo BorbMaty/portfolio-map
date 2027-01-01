@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { isDraftSource } from '../src/lib/draft.ts';
 import { JOURNEY, regions } from '../src/map/regions.ts';
 import { cropPosition } from '../src/map/crop.ts';
+import { i18n, langPaths, LANGS } from '../src/lib/i18n.ts';
 
 // Minimal frontmatter read: only slug and draft are needed, and both are plain one-line scalars.
 const projectDir = new URL('../src/content/projects/', import.meta.url);
@@ -33,6 +34,25 @@ test('isDraftSource reads only the frontmatter and every YAML spelling of true',
   expect(isDraftSource('---\ndraft: false\n---\n')).toBe(false);
   expect(isDraftSource('---\ntitle: a\n---\n```yaml\ndraft: true\n```\n')).toBe(false);
 });
+
+test('English has no URL prefix, and an unknown locale falls back to it', () => {
+  expect(i18n('en').href('/cv/')).toBe('/cv/');
+  expect(i18n(undefined).lang).toBe('en');
+  expect(i18n('xx').lang).toBe('en');
+  expect(langPaths().map((p) => p.params.lang)).toEqual(LANGS.map((l) => (l === 'en' ? undefined : l)));
+});
+
+for (const lang of LANGS) {
+  test(`${lang}: pages declare their language and link within it`, async ({ page }) => {
+    const { href, t } = i18n(lang);
+    await page.goto(href('/'));
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('.story')).toHaveText(t.story);
+    await page.getByRole('navigation').getByRole('link', { name: t.nav.cv, exact: true }).click();
+    await expect(page).toHaveURL(href('/cv/'));
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  });
+}
 
 test('there is at least one published project', () => {
   expect(published.length).toBeGreaterThan(0);
@@ -558,7 +578,7 @@ test('fog: visiting a project clears its mist for the session, and the fog follo
 test('fog: each mist patch stays centred on its landmark, before and after zooming', async ({ page }) => {
   await openLiveMap(page);
   const id = mistRegions[0];
-  const name = regions.find((r) => r.id === id)!.name;
+  const name = i18n('en').t.regions[regions.find((r) => r.id === id)!.id];
   const centre = async (sel: string) => {
     const b = (await page.locator(sel).first().boundingBox())!;
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };

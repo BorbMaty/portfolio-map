@@ -1,0 +1,22 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import ProjectPage from '../../../layouts/ProjectPage.astro';
+import { getProjects } from '../../../lib/content';
+import { langPaths } from '../../../lib/i18n';
+
+// One static page per language and non-draft project (drafts also appear in `astro dev`).
+export const getStaticPaths = (async () => {
+  const projects = await getProjects();
+  return langPaths().flatMap(({ params }) =>
+    projects.map((project) => ({ params: { ...params, slug: project.data.slug }, props: { project } })),
+  );
+}) satisfies GetStaticPaths;
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+---
+
+<ProjectPage project={project}>
+  <Content />
+</ProjectPage>
