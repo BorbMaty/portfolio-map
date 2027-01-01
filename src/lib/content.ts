@@ -85,5 +85,9 @@ export async function getCv(locale?: string) {
   for (const key of ['education', 'experience', 'volunteering', 'publications', 'awards', 'skills', 'languages'] as const) {
     sameLength(`${text.id} ${key}`, text.data[key], entry.data[key]);
   }
+  for (const key of ['education', 'experience', 'volunteering'] as const) {
+    text.data[key].forEach((e, i) => sameLength(`${text.id} ${key} ${i + 1} details`, e.details, entry.data[key][i].details));
+  }
+  text.data.skills.forEach((s, i) => sameLength(`${text.id} skills ${i + 1} items`, s.items, entry.data.skills[i].items));
   return { ...entry.data, ...text.data };
 }

@@ -82,6 +82,14 @@ test('the switcher opens the same page in the other language, and hreflang lists
   await expect(page.locator('link[hreflang]')).toHaveCount(0);
 });
 
+test('no page scrolls sideways on a 320 px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of pages) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+});
+
 test('the site fonts contain every letter the pages use', async ({ page }) => {
   // The hu-ro font files are small subsets (astro.config.mjs): a letter missing from them would show in another font.
   for (const path of pages) {
@@ -163,8 +171,10 @@ for (const slug of published) {
 
 for (const slug of drafts) {
   test(`draft ${slug} is not published or linked`, async ({ page, request }) => {
-    expect((await request.get(`/projects/${slug}/`)).status()).toBe(404);
-    for (const path of ['/', '/cv/']) {
+    for (const lang of LANGS) {
+      expect((await request.get(i18n(lang).href(`/projects/${slug}/`))).status()).toBe(404);
+    }
+    for (const path of pages) {
       await page.goto(path);
       await expect(page.locator(`a[href*="/projects/${slug}"]`)).toHaveCount(0);
     }

@@ -1,7 +1,7 @@
 # Portfolio Map
 
 Mara's CV and portfolio site. Phase 1 (this) is a plain, shareable portfolio: landing page with a quest log,
-one page per project, an ATS-friendly `/cv` and a generated `/cv.pdf`. Phase 2 adds an explorable
+one page per project, an ATS-friendly `/cv` and a generated `/cv.pdf`, in English and Hungarian (`/hu/`). Phase 2 adds an explorable
 realistic-terrain fantasy map on top. The full plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 Stack: Astro 7 + TypeScript (strict), MDX content collections, plain CSS, one Preact island for the map,
@@ -15,7 +15,7 @@ Requires Node 24+ and pnpm (`corepack enable pnpm`).
 pnpm install
 pnpm exec playwright install chromium   # once, for the PDF and tests
 pnpm dev                                # http://localhost:4321 (drafts visible)
-pnpm build:all                          # type-check + build to dist/ + dist/cv.pdf
+pnpm build:all                          # type-check + build to dist/ + dist/cv.pdf, dist/cv-hu.pdf
 pnpm test                               # smoke tests against the production build
 ```
 
@@ -29,9 +29,12 @@ pnpm test                               # smoke tests against the production bui
    `pnpm dev` only.
 2. Put images in `src/assets/media/<slug>/` (not `public/`), so they get AVIF/WebP and `srcset`. Screenshots in
    `src/assets/media/<slug>/gallery/` can be shown with `<Gallery slug="<slug>" />`.
-3. Add or update its entry in `src/map/regions.ts` (`projectSlug`, normalised `x`/`y`).
+3. Translate it in `src/content/hu/projects/<slug>.mdx` (same file name, text only; copy an existing one). Publishing
+   without it fails the build; a draft does not need it.
+4. Add or update its entry in `src/map/regions.ts` (`projectSlug`, normalised `x`/`y`).
 
-CV facts live in `src/content/cv.yaml`. Never commit licensed assets (TurboSquid models, Meta controller
+CV facts live in `src/content/cv.yaml`, their translation in `src/content/hu/cv.yaml`; interface text is in
+`src/lib/i18n.ts`. Never commit licensed assets (TurboSquid models, Meta controller
 models, built APKs/EXEs).
 
 ## Rebuild the terrain

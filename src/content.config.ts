@@ -91,7 +91,8 @@ const cvTexts = defineCollection({
   schema: cvSchema.omit({ email: true, links: true }).strict(),
 });
 const projectTexts = defineCollection({
-  loader: glob({ pattern: '*/projects/*.mdx', base: './src/content' }),
+  // A draft's translation is left out too: it may import the same images (see draftFiles).
+  loader: glob({ pattern: ['*/projects/*.mdx', ...draftFiles.map((f) => `!*/projects/${f}`)], base: './src/content' }),
   schema: z
     .object({
       title: z.string(),

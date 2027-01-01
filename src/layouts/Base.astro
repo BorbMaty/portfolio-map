@@ -172,7 +172,8 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
   }
   nav ul {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap; /* the longer Hungarian labels do not fit one line at 320 px */
+    gap: 0 1rem;
     margin: 0;
     padding: 0;
     list-style: none;

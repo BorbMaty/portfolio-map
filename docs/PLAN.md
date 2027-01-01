@@ -8,7 +8,7 @@ from now on; update it here, not in the PDF.
 A personal portfolio and CV site, built as an explorable fantasy map, that gets Mara interviews with
 international employers.
 
-- **Audience:** global tech recruiters and engineering leads. English only for v1.
+- **Audience:** global tech recruiters and engineering leads. English first; Hungarian and Romanian since 2027-01 (roadmap 3.5).
 - **Reader time:** recruiters give 30 seconds; engineers who click through give 5 to 10 minutes. The site
   must work for both.
 - **The one-line story (hero text):** *I build software that sees, simulates and monitors the physical world.*
