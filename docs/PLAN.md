@@ -146,7 +146,7 @@ src/
     MapIsland.tsx    pan/zoom, fly-to, fog of war, keyboard nav
   components/        Banner, StackChips, MetricRow, VideoPoster, ThemeToggle, JourneyPath (mobile)
   layouts/           Base.astro, ProjectPage.astro, CvPage.astro
-  pages/             index.astro, projects/[slug].astro, cv.astro, about.astro, 404.astro
+  pages/             [...lang]/{index,cv,about,projects/[slug]}.astro, 404.astro
 public/
   media/<slug>/      images (AVIF/WebP), posters, OG images
   fonts/

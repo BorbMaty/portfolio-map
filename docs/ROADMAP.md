@@ -113,6 +113,12 @@ Status: `[x]` done · `[ ]` open.
   - [x] **3.4a** Privacy note on `/about/`, linked from the footer; Lighthouse CI also audits a project page.
   - [x] **3.4b** Domain: `https://borbmaty.com` (`SITE_URL`).
   - [ ] **3.4c** Search Console, and Mara's check of the CV and the final map.
+- [ ] **3.5** Languages: English, Hungarian, Romanian (decided 2027-01-02: everything is translated, project pages
+  included; English keeps its URLs, the others live under `/hu/` and `/ro/`; no redirect by browser language).
+  - [x] **3.5a** Groundwork: interface text in `src/lib/i18n.ts`, pages under `src/pages/[...lang]/`. No visible change.
+  - [ ] **3.5b** Hungarian: switcher, `hreflang`, translated projects and CV, `cv-hu.pdf`. Mara approves the text.
+    The `ő ű` (and Romanian `ș ț`) fonts must be subset: the full files are 93 KB, over the landing budget.
+  - [ ] **3.5c** Romanian, with `cv-ro.pdf`. A native speaker checks the text.
 
 ## Later
 

@@ -1,6 +1,7 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import preact from '@astrojs/preact';
+import { DEFAULT_LANG, LANGS } from './src/lib/i18n.ts';
 
 // SITE_URL is set per environment (CI: the repo variable, https://borbmaty.com). || not ??: CI passes an empty string when the variable is unset.
 const site = process.env.SITE_URL || 'http://localhost:4321';
@@ -21,6 +22,8 @@ export default defineConfig({
   // Pages build to <path>/index.html, so URLs end in /. 'always' makes dev reject slash-less links,
   // which would otherwise cost a redirect per click on Cloudflare Pages.
   trailingSlash: 'always',
+  // Gives every component Astro.currentLocale, read from the URL (src/lib/i18n.ts). English has no prefix.
+  i18n: { locales: [...LANGS], defaultLocale: DEFAULT_LANG },
   integrations: [mdx(), preact()],
   // Astro's Fonts API serves the fonts and generates metric-matched fallbacks (size-adjust etc.), so text keeps its
   // size when the web font swaps in: no layout shift (Lighthouse CLS was 0.29). The local provider reads the .woff2

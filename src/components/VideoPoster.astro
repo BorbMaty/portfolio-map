@@ -7,6 +7,7 @@
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
+import { i18n } from '../lib/i18n';
 
 interface Props {
   id: string;
@@ -14,12 +15,13 @@ interface Props {
   poster?: ImageMetadata;
 }
 const { id, title, poster } = Astro.props;
+const { t } = i18n(Astro.currentLocale);
 ---
 
 <div class="video" data-youtube-id={id} data-title={title}>
   <a class="play" href={`https://www.youtube.com/watch?v=${id}`}>
     {poster && <Image src={poster} alt="" widths={[640, 960, 1280]} sizes="(max-width: 860px) 100vw, 860px" loading="eager" fetchpriority="high" />}
-    <span class="label">Play video: {title}</span>
+    <span class="label">{t.project.playVideo}: {title}</span>
   </a>
 </div>
 

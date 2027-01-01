@@ -5,11 +5,13 @@
  */
 import type { APIRoute } from 'astro';
 import { getProjects } from '../lib/content';
+import { i18n, LANGS } from '../lib/i18n';
 
-/** The site's pages, as paths (with the trailing slash the site's URLs use). */
+/** The site's pages in every language, as paths (with the trailing slash the site's URLs use). */
 async function sitemapPaths(): Promise<string[]> {
   const projects = await getProjects();
-  return ['/', '/about/', '/cv/', ...projects.map((p) => `/projects/${p.data.slug}/`)];
+  const paths = ['/', '/about/', '/cv/', ...projects.map((p) => `/projects/${p.data.slug}/`)];
+  return LANGS.flatMap((lang) => paths.map(i18n(lang).href));
 }
 
 export const GET: APIRoute = async ({ site }) => {

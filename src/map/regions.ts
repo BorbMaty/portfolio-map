@@ -8,12 +8,14 @@
  * (phase "Later"); its spot on the western islet is set by hand.
  */
 
+import type { RegionId } from '../lib/i18n.ts';
+
 /** Order of the mobile journey path (JourneyPath.astro): arrive by sea, cross the plain, climb to the peak. */
 export const JOURNEY = ['harbor', 'harvest-fields', 'capital', 'village', 'homestead', 'watchtower', 'observatory'];
 
 export interface Region {
-  id: string;
-  name: string;
+  /** Also the key of the region's name in the dictionary (src/lib/i18n.ts). */
+  id: RegionId;
   /** Project shown in this region; the landmark links to /projects/<slug>. */
   projectSlug?: string;
   /** Target for regions without a project (Capital → /about, Harbor → contact). */
@@ -24,14 +26,14 @@ export interface Region {
 }
 
 export const regions: Region[] = [
-  { id: 'watchtower', name: 'The Watchtower', projectSlug: 'printer-monitor', x: 0.704, y: 0.349, zoom: 3 },
-  { id: 'homestead', name: 'The Homestead', projectSlug: 'tractor-vr', x: 0.643, y: 0.641, zoom: 3 },
-  { id: 'harvest-fields', name: 'Harvest Fields', projectSlug: 'agriculture-cnn', x: 0.357, y: 0.628, zoom: 3 },
-  { id: 'observatory', name: 'The Observatory', projectSlug: 'solar-system', x: 0.847, y: 0.105, zoom: 3 },
-  { id: 'capital', name: 'Capital', href: '/about/', x: 0.52, y: 0.547, zoom: 2 },
-  { id: 'village', name: 'Village', projectSlug: 'sapi-foglalo', x: 0.265, y: 0.32, zoom: 3 },
-  { id: 'harbor', name: 'Harbor', href: '/#contact', x: 0.531, y: 0.791, zoom: 2 },
-  { id: 'keep', name: "Warchief's Keep", x: 0.115, y: 0.745, zoom: 3 },
+  { id: 'watchtower', projectSlug: 'printer-monitor', x: 0.704, y: 0.349, zoom: 3 },
+  { id: 'homestead', projectSlug: 'tractor-vr', x: 0.643, y: 0.641, zoom: 3 },
+  { id: 'harvest-fields', projectSlug: 'agriculture-cnn', x: 0.357, y: 0.628, zoom: 3 },
+  { id: 'observatory', projectSlug: 'solar-system', x: 0.847, y: 0.105, zoom: 3 },
+  { id: 'capital', href: '/about/', x: 0.52, y: 0.547, zoom: 2 },
+  { id: 'village', projectSlug: 'sapi-foglalo', x: 0.265, y: 0.32, zoom: 3 },
+  { id: 'harbor', href: '/#contact', x: 0.531, y: 0.791, zoom: 2 },
+  { id: 'keep', x: 0.115, y: 0.745, zoom: 3 },
 ];
 
 /** sessionStorage key of the regions whose project pages were visited (written by ProjectPage.astro, read by the map's

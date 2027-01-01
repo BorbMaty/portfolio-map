@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'preact/hooks';
 import type OpenSeadragon from 'openseadragon';
+import type { Strings } from '../lib/i18n';
 import './map.css';
 import { DENSE_CLOUD_SPREAD, FOG_RADIUS, VISITED_KEY } from './regions';
 
@@ -39,6 +40,8 @@ export interface FogPatch {
 
 
 interface Props {
+  /** The controls' accessible names, in the page's language. */
+  strings: Strings['map'];
   landmarks: Landmark[];
   fog: FogPatch[];
   /** Full render size in px (from terrain.dzi); sets the frame's aspect ratio so landmarks land on the right pixels. */
@@ -55,7 +58,7 @@ const FLIGHT_TIMEOUT_MS = 1600;
 /** True when the visitor asked the OS for less motion: no flights, no animated zoom. */
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function MapIsland({ landmarks, fog, width, height }: Props) {
+export default function MapIsland({ strings, landmarks, fog, width, height }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const fogEl = useRef<HTMLDivElement>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
@@ -101,7 +104,7 @@ export default function MapIsland({ landmarks, fog, width, height }: Props) {
 
       // The canvas is a tab stop (OpenSeadragon's keyboard panning): give it a name. Its built-in flip (f) and
       // rotate (r) keys would turn the terrain under the landmark labels, so they are switched off.
-      v.canvas.setAttribute('aria-label', 'Map: drag or use the arrow keys to pan');
+      v.canvas.setAttribute('aria-label', strings.canvas);
       v.addHandler('canvas-key', (e) => {
         // `key` is the typed letter (OpenSeadragon acts on that), so this holds on any keyboard layout; R also covers
         // Shift+R.
@@ -248,10 +251,10 @@ export default function MapIsland({ landmarks, fog, width, height }: Props) {
         ))}
       </ul>
       <div class="map-zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(ZOOM_STEP)}>
+        <button type="button" aria-label={strings.zoomIn} onClick={() => zoom(ZOOM_STEP)}>
           +
         </button>
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / ZOOM_STEP)}>
+        <button type="button" aria-label={strings.zoomOut} onClick={() => zoom(1 / ZOOM_STEP)}>
           −
         </button>
       </div>

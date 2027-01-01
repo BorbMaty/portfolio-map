@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCv } from '../../lib/content';
+import { i18n, langPaths } from '../../lib/i18n';
+
+export const getStaticPaths = () => langPaths();
+
+const cv = await getCv();
+const { t, href } = i18n(Astro.currentLocale);
+---
+
+<Base title={t.about.title} description={t.about.description(cv.name, cv.headline)}>
+  <div class="wrap about">
+    <h1>{t.about.title}</h1>
+    <p>{cv.summary}</p>
+    <p><a href={href('/cv/')}>{t.about.readCv}</a></p>
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">{t.about.privacy.heading}</h2>
+      <p>{t.about.privacy.intro}</p>
+      <ul>{t.about.privacy.items.map((item) => <li>{item}</li>)}</ul>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .about {
+    max-width: 46rem;
+    padding-block: 2rem;
+  }
+</style>

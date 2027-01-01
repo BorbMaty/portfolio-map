@@ -18,6 +18,8 @@ Full plan: `docs/PLAN.md`. Phases and gates: `docs/ROADMAP.md` (one PR per phase
   Only Mara's own screenshots/charts go in `src/assets/media/`.
 - Content lives only in `src/content/` (projects as MDX, `cv.yaml`). Pages and components never hard-code
   project or CV facts.
+- Interface text lives only in `src/lib/i18n.ts` (one dictionary per language). Internal links go through its `href()`,
+  which adds the language prefix. The 404 page stays English.
 - Project images go in `src/assets/media/<slug>/` (not `public/`) so `astro:assets` makes AVIF/WebP + srcset.
 - Never invent CV facts (dates, employers, emails, skill levels). Unknowns are `TODO(Mara)`.
 - Commits: Conventional Commits `type(scope): message`. No Claude co-author trailers.
