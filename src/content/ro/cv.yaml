@@ -1,5 +1,6 @@
 # Romanian text of ../cv.yaml. Same entries in the same order: the build fails if a list has a different length.
-# Email and links come from ../cv.yaml.
+# Email and links come from ../cv.yaml. Official names as the university's Romanian site and the school use them
+# (checked 2027-01-02); the scout troop has no published Romanian name, so that one is a translation.
 name: Mátyás-Levente Borbáth
 headline: Licență în calculatoare — ML, XR, cloud
 location: Târgu Mureș, România
@@ -11,11 +12,11 @@ summary: >-
   Săptămânii Bobocilor din universitate.
 education:
   - degree: Master (MSc), Sisteme mecatronice avansate
-    school: Universitatea Sapientia, Târgu Mureș
+    school: Universitatea Sapientia din Cluj-Napoca, Facultatea de Științe Tehnice și Umaniste din Târgu Mureș
     period: oct. 2026 – prezent
     details: []
   - degree: Licență (BSc), Calculatoare
-    school: Universitatea Sapientia, Târgu Mureș
+    school: Universitatea Sapientia din Cluj-Napoca, Facultatea de Științe Tehnice și Umaniste din Târgu Mureș
     period: sept. 2022 – iul. 2026
     details:
       - "Lucrare de licență: monitorizarea procesului de imprimare 3D și detectarea defectelor cu inteligență artificială"
@@ -23,7 +24,7 @@ education:
         Discipline principale: programare și proiectare software; inteligență artificială; proiectarea și programarea
         sistemelor cu microprocesoare; sisteme de operare și arhitectura calculatoarelor; rețele de calculatoare
   - degree: Bacalaureat
-    school: Colegiul Reformat (Református Kollégium), Sfântu Gheorghe
+    school: Liceul Teologic Reformat, Sfântu Gheorghe
     period: sept. 2018 – iul. 2022
     details: []
 publications:
@@ -33,9 +34,9 @@ publications:
     year: "2026"
     note: "Secțiunea: Data-driven Modelling of Engineering Systems / Drone Technologies and Industrial Applications"
 awards:
-  - { title: "Conferința științifică studențească MTDK: premiul I", year: "2026" }
-  - { title: "Conferința științifică studențească a facultății (TDK): premiul II", year: "2026" }
-  - { title: "Conferința națională științifică studențească (OTDK): două nominalizări", year: "2026" }
+  - { title: "Conferința Cercurilor Științifice Studențești (MTDK): premiul I", year: "2026" }
+  - { title: "Conferința Cercurilor Științifice Studențești a facultății (TDK): premiul II", year: "2026" }
+  - { title: "Conferința Națională a Cercurilor Științifice Studențești (OTDK): două nominalizări", year: "2026" }
 skills:
   - { group: Programare, items: [C, C++, Python, Java, JavaScript, SQL, Bash, VHDL, MongoDB] }
   - { group: AI / învățare automată și cloud, items: [YOLOv8, vedere artificială, pipeline-uri ML, Google Cloud, Terraform] }
@@ -61,14 +62,14 @@ experience:
       - Întocmirea și punerea în practică a planurilor de rețea pentru sisteme de supraveghere cu camere IP
       - Instalarea, configurarea și conectarea în rețea a camerelor IP la fața locului
 volunteering:
-  - title: Membru, organizația studențească
+  - title: Membru, Organizația Studenților
     org: Universitatea Sapientia, Târgu Mureș
     period: sept. 2022 – prezent
     details:
       - Membru activ; voluntar la numeroase evenimente universitare
       - Organizator principal al Săptămânii Bobocilor în 2023 și 2024, cu coordonarea logisticii, a echipelor și a programului
   - title: Cercetaș
-    org: Detașamentul de cercetași nr. 115 Bölöni Farkas Sándor, Sfântu Gheorghe
+    org: Grupul de cercetași nr. 115 Bölöni Farkas Sándor, Sfântu Gheorghe
     period: iun. 2016 – 2022
     details:
       - Șase ani de muncă în echipă, conducere și serviciu în folosul comunității
