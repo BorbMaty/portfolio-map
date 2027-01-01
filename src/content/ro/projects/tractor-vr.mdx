@@ -1,0 +1,84 @@
+---
+title: Tractor VR
+pitch: Simulator VR de tractor pentru Meta Quest 2, cu fizică realistă, utilaje funcționale și un tutorial de 9 lecții.
+period: oct. – nov. 2026
+role: Dezvoltator unic (proiect universitar, Sapientia IRUM)
+metrics:
+  - { label: Medie Quest 2, value: "70,9 fps la 72 Hz" }
+  - { label: Cadre peste buget, value: "1,4 %" }
+  - { label: Timp GPU pe cadru, value: "12,0 ms din 13,9 ms" }
+  - { label: Medie PC VR, value: "89,7 fps la 90 Hz" }
+links: [Cod sursă, Modelul de fizică]
+heroAlt: Tractorul verde John Deere 6195M pe drumul fermei, lângă două silozuri de cereale și o poartă de lemn
+galleryAlts:
+  - Tractorul trage un plug albastru pe câmp și lasă brazde închise la culoare
+  - Tractorul cu o cositoare frontală roșie pe o pajiște verde
+  - O remorcă basculantă verde, ridicată în spatele tractorului, își descarcă încărcătura pe drum
+  - "Vedere din cabină în timpul unei lecții: panoul lecției în stânga, panoul tactil cu comenzile cabinei în dreapta"
+  - "Curtea fermei văzută de sus: hambar, șopron pentru utilaje, două silozuri și casa în jurul unei curți betonate, cu câmpuri și dealuri în spate"
+  - Tractorul la amurg, cu farurile și luminile de lucru aprinse
+---
+import { Image } from 'astro:assets';
+import physicsGears from '../../../assets/media/tractor-vr/physics-gears.webp';
+import benchGpu from '../../../assets/media/tractor-vr/bench-gpu.webp';
+
+Modelul licențiat al tractorului nu este inclus în repository.
+
+## Problema
+
+Un simulator de tractor convinge doar dacă mașina se comportă ca una reală: are 7,5 t, roțile îi patinează în noroi, iar
+plugul, cositoarea și remorca îi schimbă comportamentul la condus. Am vrut ca toate acestea să ruleze independent pe un Meta
+Quest 2, unde un GPU mobil are la dispoziție 13,9 ms pe cadru la 72 Hz pentru fizică, o cabină detaliată și un peisaj de
+2 × 2 km.
+
+## Ce am construit
+
+Conduci un John Deere 6195M din cabină, la o fermă de lângă Reghin, ziua, la amurg sau noaptea. Cabina funcționează: apuci
+volanul, maneta de viteză și manetele hidraulice, apeși comutatoarele consolei cu vârful degetului (sau cu urmărirea
+mâinilor) și deschizi ușile. Patru utilaje se montează pe ridicătorul în trei puncte și pe cel frontal, ambele
+funcționale: un plug care lasă brazde, o cositoare frontală care chiar taie iarba, o greutate frontală de 900 kg și o
+remorcă basculantă.
+
+În modul liber poți explora. Tutorialul te învață totul în nouă lecții cu verificare automată, fiecare notată cu una până la
+cinci stele, de la pornire până la arat.
+
+## Arhitectura
+
+Un singur proiect Unity 6 (URP, OpenXR) produce trei versiuni: Quest independent, PC VR transmis prin Link și o versiune PC
+desktop pentru monitor. Le separă două niveluri de calitate: nivelul PC adaugă modele cu detalii complete și umbre reale.
+
+Fiecare element al mediului, de la hambar la cei o mie de copaci, este modelat de un script Python în Blender și exportat
+într-o variantă completă (PC) și una ușoară (Quest), astfel încât versiunea Quest se reconstruiește din aceeași sursă, fără
+simplificare manuală. Un test de performanță integrat parcurge același traseu de 60 s în fiecare versiune și își scrie
+rezultatele în repository.
+
+## Fizica
+
+Tractorul este un corp rigid de 7,5 t pe patru roți raycast, simulat la 90 Hz. Fiecare anvelopă are un cerc de frecare, deci
+frânarea, virarea și tracțiunea împart aceeași aderență, iar solul decide câtă aderență există: rezistența la rulare crește
+de la 0,015 pe asfalt la 0,15 în noroi. Transmisia are tracțiune integrală, diferențial blocabil și o cutie de viteze
+20F/20R, automată sau manuală, acționată după o curbă de cuplu.
+
+Fiecare formulă este descrisă, cu simboluri și valori, în [documentul despre fizică](https://github.com/BorbMaty/TractorVR/blob/main/docs/PHYSICS.md) (în engleză).
+Un test automat de condus rulează după fiecare modificare a vehiculului; curbele măsurate se află în același document, lângă
+cele prezise de formule.
+
+<Image src={physicsGears} alt="Diagrama cutiei de viteze: turația motorului în funcție de viteza de deplasare pentru toate cele 20 de trepte și o rulare cu accelerația la maximum, în modul automat, care schimbă treptele între 1300 și 1950 rot/min până la 50 km/h" widths={[480, 800, 1200]} sizes="(max-width: 860px) 100vw, 800px" />
+
+## Performanța
+
+Pe Quest 2, lumea completă (ferma, câmpurile, aproximativ 1000 de copaci, cer real) rulează în medie la 70,9 fps la 72 Hz;
+1,4 % din cadre depășesc bugetul, aproape toate în vederea din cabină. GPU-ul are nevoie de 12,0 ms din cele 13,9 ms ale
+cadrului. Am măsurat pe cască fiecare parte nouă a mediului înainte să o păstrez: peisajul costă 1,2–1,5 ms oriunde este
+vizibil.
+
+Înainte de peisaj, în faza 4, toate cele trei versiuni și-au menținut rata de împrospătare pe tot traseul:
+
+<Image src={benchGpu} alt="Timpul GPU pe cadru față de bugetul cadrului în testul din faza 4: Quest 9,6 din 13,9 ms, PC VR 2,1 din 11,1 ms, PC desktop 2,0 din 6,9 ms" widths={[480, 800, 1200]} sizes="(max-width: 860px) 100vw, 800px" />
+
+## Ce am învățat
+
+Măsoară pe dispozitivul țintă, devreme și des. Bugetul de timp pe cadru al Quest-ului a influențat proiectul mai mult decât orice
+listă de funcții: variantele ușoare ale modelelor și densitatea ierbii de pe pajiște au venit din testele de performanță.
+Generarea modelelor prin scripturi a făcut acest lucru posibil, fiindcă modificarea unui singur script actualizează ambele
+versiuni deodată.

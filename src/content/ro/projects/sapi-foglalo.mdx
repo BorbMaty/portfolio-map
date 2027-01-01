@@ -1,0 +1,50 @@
+---
+title: Sapi-Foglaló
+pitch: "Aplicație web de rezervare a sălilor la Sapientia: alegi sala pe planul clădirii, vezi orele libere și rezervi."
+period: oct. – dec. 2024
+role: Dezvoltator baze de date și backend (echipă de 3)
+metrics:
+  - { label: Echipă, value: 3 studenți }
+  - { label: Niveluri pe hartă, value: "4" }
+links: [Cod sursă]
+heroAlt: Planul parterului clădirii universității, cu sălile rezervabile în textură de lemn și celelalte încăperi în gri
+galleryAlts:
+  - Pagina de autentificare, peste o acuarelă a clădirii Sapientia din Târgu Mureș
+  - Planurile celor patru niveluri, unul sub altul; butoanele + și - schimbă nivelul
+  - "Rezervarea sălii 114: data, ora de început și de sfârșit, lângă intervalele ocupate în roșu și cele libere de două ore în verde"
+  - "Diagrama bazei de date: tabelele User, Reserve, Room și Position și relațiile dintre ele"
+---
+
+Proiect universitar realizat de o echipă de trei persoane, sub îndrumarea dr. Zoltán Szántó.
+
+## Problema
+
+Pentru a rezerva o sală a universității în afara orarului, de exemplu pentru un eveniment universitar, trebuia scrisă și
+depusă câte o cerere pe hârtie pentru fiecare rezervare. Era un proces lent, nimeni nu vedea ce săli sunt deja ocupate, iar
+greșelile, cum ar fi două rezervări pentru același interval, apăreau ușor.
+
+## Ce am construit
+
+O aplicație web care înlocuiește hârtia. După autentificare vezi planul clădirii: sălile rezervabile ies în evidență printr-o
+textură de lemn, iar restul (birourile, biblioteca, bufetul) sunt gri. Alegi o sală și o dată, iar aplicația afișează în
+roșu intervalele ocupate din ziua respectivă și sugerează în verde intervale libere de două ore. Rezervările tale sunt
+într-o singură listă, fiecare cu un buton de ștergere.
+
+Lipsa înregistrării este intenționată: doar utilizatorii de încredere pot rezerva, așa că le adăugăm conturile direct în
+baza de date.
+
+## Arhitectura
+
+Backendul este un API REST în Python, cu FastAPI. SQLAlchemy leagă tabelele de obiecte Python, câte o clasă de acces la date
+pentru fiecare entitate (utilizatori, săli, rezervări, funcții, parole) ține codul bazei de date într-un singur strat, iar
+modelele Pydantic validează tot ce trece prin API. Datele se află într-o bază de date MySQL din Azure. Frontendul este HTML,
+CSS și JavaScript simplu.
+
+Am lucrat cu pull requesturi pe GitHub, astfel încât fiecare modificare a fost verificată înainte să ajungă pe ramura
+principală, și am planificat munca pe o tablă Kanban.
+
+## Ce am învățat
+
+Cum se leagă o bază de date relațională, un backend și un frontend într-o singură aplicație funcțională: modelarea datelor în
+MySQL, expunerea lor printr-un API REST FastAPI cu modele de cerere și de răspuns validate și afișarea lor în interfața din
+browser.

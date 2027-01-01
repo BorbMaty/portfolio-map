@@ -5,7 +5,7 @@
  */
 
 /** Every published language. Adding one here makes TypeScript require its dictionary below, and builds its pages. */
-export const LANGS = ['en', 'hu'] as const;
+export const LANGS = ['en', 'hu', 'ro'] as const;
 export type Lang = (typeof LANGS)[number];
 export const DEFAULT_LANG: Lang = 'en';
 
@@ -179,7 +179,88 @@ const hu: Strings = {
   },
 };
 
-const dictionaries: Record<Lang, Strings> = { en, hu };
+const ro: Strings = {
+  language: 'Română',
+  story: 'Dezvolt software care vede, simulează și monitorizează lumea fizică.',
+  viewCv: 'Vezi CV-ul',
+  downloadCv: 'Descarcă CV-ul (PDF)',
+  nav: {
+    skip: 'Sari la conținut',
+    label: 'Meniu principal',
+    map: 'Hartă',
+    projects: 'Proiecte',
+    cv: 'CV',
+    contact: 'Contact',
+    privacy: 'Confidențialitate',
+    nightTheme: 'Temă de noapte',
+    languages: 'Limbă',
+  },
+  home: {
+    exploreMap: 'Explorează harta',
+    mapHeading: 'Harta',
+    mobileNote: { before: 'Pe ecranele mici, tărâmul este o călătorie: ', link: 'urmeaz-o', after: ' mai jos.' },
+    questLog: 'Jurnalul misiunilor',
+    journey: 'Călătorie prin tărâm',
+    email: 'E-mail',
+  },
+  map: {
+    canvas: 'Hartă: trage sau folosește tastele săgeată pentru a o deplasa',
+    zoomIn: 'Mărește',
+    zoomOut: 'Micșorează',
+  },
+  regions: {
+    watchtower: 'Turnul de veghe',
+    homestead: 'Gospodăria',
+    'harvest-fields': 'Lanurile',
+    observatory: 'Observatorul',
+    capital: 'Capitala',
+    village: 'Satul',
+    harbor: 'Portul',
+    keep: 'Cetatea Căpeteniei',
+  },
+  project: {
+    stack: 'Tehnologii',
+    role: 'Rol',
+    period: 'Perioadă',
+    links: 'Linkuri',
+    playVideo: 'Redă videoclipul',
+    gallery: 'Galerie',
+    viewer: 'Vizualizator de imagini',
+    close: 'Închide',
+    previous: 'Imaginea anterioară',
+    next: 'Imaginea următoare',
+  },
+  cv: {
+    title: 'CV',
+    kicker: 'Curriculum Vitae',
+    description: (name, headline) => `CV-ul lui ${name}: ${headline}.`,
+    summary: 'Rezumat',
+    projects: 'Proiecte',
+    stack: 'Tehnologii',
+    experience: 'Experiență profesională',
+    education: 'Studii',
+    publications: 'Publicații',
+    awards: 'Premii',
+    volunteering: 'Leadership și voluntariat',
+    skills: 'Competențe',
+    languages: 'Limbi',
+  },
+  about: {
+    title: 'Despre mine',
+    description: (name, headline) => `Despre ${name}: ${headline}.`,
+    readCv: 'Citește CV-ul complet',
+    privacy: {
+      heading: 'Confidențialitate',
+      intro: 'Acest site nu folosește cookie-uri și nu are reclame sau conturi.',
+      analytics:
+        'Vizitele sunt numărate cu Cloudflare Web Analytics, care nu folosește cookie-uri. Cloudflare găzduiește și site-ul, așa că prelucrează date tehnice, cum ar fi adresa ta IP, pentru a livra paginile.',
+      storage:
+        'Tema de zi sau de noapte pe care o alegi este salvată în browserul tău. Regiunile vizitate pe hartă sunt reținute doar până când închizi fila. Aceste valori salvate nu sunt trimise nicăieri.',
+    },
+  },
+};
+
+const dictionaries: Record<Lang, Strings> = { en, hu, ro };
 
 /**
  * Everything a component needs to render in the page's language.
