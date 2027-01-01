@@ -18,6 +18,8 @@ Full plan: `docs/PLAN.md`. Phases and gates: `docs/ROADMAP.md` (one PR per phase
   Only Mara's own screenshots/charts go in `src/assets/media/`.
 - Content lives only in `src/content/` (projects as MDX, `cv.yaml`). Pages and components never hard-code
   project or CV facts.
+- Translations live in `src/content/<lang>/` and hold text only; every change to an English text needs the same change
+  there. The build fails on a missing file, a list of another length or a metric with other numbers.
 - Interface text lives only in `src/lib/i18n.ts` (one dictionary per language). Internal links go through its `href()`,
   which adds the language prefix. The 404 page stays English.
 - Project images go in `src/assets/media/<slug>/` (not `public/`) so `astro:assets` makes AVIF/WebP + srcset.

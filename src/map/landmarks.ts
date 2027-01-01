@@ -13,7 +13,7 @@ import { regions } from './regions';
  */
 export async function getLandmarks(locale: string | undefined): Promise<Landmark[]> {
   const { t, href } = i18n(locale);
-  const projects = await getProjects();
+  const projects = await getProjects(locale);
   return regions.flatMap((r) => {
     const project = projects.find((p) => p.data.slug === r.projectSlug);
     const name = t.regions[r.id];

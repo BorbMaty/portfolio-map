@@ -1,0 +1,50 @@
+---
+title: Sapi-Foglaló
+pitch: "Teremfoglaló webalkalmazás a Sapientiának: válassz termet az alaprajzon, nézd meg a szabad idősávokat, és foglalj."
+period: 2024. okt. – dec.
+role: Adatbázis- és backendfejlesztő (3 fős csapat)
+metrics:
+  - { label: Csapat, value: 3 diák }
+  - { label: Szintek a térképen, value: "4" }
+links: [Forráskód]
+heroAlt: Az egyetem épületének földszinti alaprajza; a foglalható termek famintázatúak, a többi helyiség szürke
+galleryAlts:
+  - A bejelentkezési oldal, háttérben a marosvásárhelyi Sapientia-épület akvarellképe
+  - A négy szint alaprajza egymás alatt; a szintek között a + és - gombokkal lehet váltani
+  - "A 114-es terem foglalása: dátum, kezdés és befejezés, mellette pirossal a foglalt, zölddel a szabad kétórás idősávok"
+  - "Adatbázis-diagram: a User, Reserve, Room és Position táblák és kapcsolataik"
+---
+
+Egyetemi projekt, amelyet háromfős csapatban készítettünk dr. Szántó Zoltán irányításával.
+
+## A probléma
+
+Ha valaki az egyetemünkön az órarenden kívül, például egy egyetemi rendezvényre akart termet foglalni, minden alkalommal
+papíralapú kérvényt kellett írnia és leadnia. Ez lassú volt, senki sem látta, melyik terem foglalt már, és könnyen
+előfordultak hibák, például két foglalás ugyanarra az idősávra.
+
+## Mit készítettünk
+
+Egy webalkalmazást, amely kiváltja a papírt. Bejelentkezés után az épület alaprajza fogad: a foglalható termek
+famintázattal emelkednek ki, a többi helyiség (irodák, könyvtár, büfé) szürke. Válassz egy termet és egy dátumot, az
+alkalmazás pedig pirossal kilistázza az aznapi foglalásokat, zölddel pedig szabad kétórás idősávokat ajánl. A saját
+foglalásaid egyetlen listában vannak, mindegyik mellett egy törlés gombbal.
+
+Regisztráció szándékosan nincs: csak megbízható felhasználók foglalhatnak, ezért a fiókok közvetlenül az adatbázisba
+kerülnek.
+
+## Architektúra
+
+A backend egy Pythonban írt FastAPI REST API. Az SQLAlchemy Python-objektumokra képezi le a táblákat, entitásonként
+(felhasználók, termek, foglalások, beosztások, jelszavak) egy-egy adatelérési osztály tartja egyetlen rétegben az
+adatbáziskódot, a Pydantic-modellek pedig mindent ellenőriznek, ami az API-n áthalad. Az adatok egy Azure-on futó
+MySQL-adatbázisban vannak. A frontend egyszerű HTML, CSS és JavaScript.
+
+GitHub pull requestekkel dolgoztunk, így minden változtatást átnéztünk, mielőtt a fő ágra került, a munkát pedig
+Kanban-táblán terveztük.
+
+## Mit tanultam
+
+Hogyan kell egy relációs adatbázist, egy backendet és egy frontendet egyetlen működő alkalmazássá összekötni: az adatokat
+MySQL-ben modellezni, egy FastAPI REST API-n keresztül ellenőrzött kérés- és válaszmodellekkel elérhetővé tenni, majd
+eljuttatni a böngészős felületre.

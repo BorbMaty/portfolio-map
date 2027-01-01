@@ -2,16 +2,16 @@
 /**
  * The project panel: hero, title, region, pitch, metrics, stack, role/period, body (slot) and links.
  * Used by /projects/<slug>; project pages show only the project, no map (decided 2026-11-28).
- * Props: project — a `projects` collection entry. The rendered MDX body goes in the default slot.
+ * Props: project — a project in the page's language (getProjects). The rendered MDX body goes in the default slot.
  */
-import type { CollectionEntry } from 'astro:content';
+import type { Project } from '../lib/content';
 import { Image } from 'astro:assets';
 import VideoPoster from './VideoPoster.astro';
 import Gallery from './Gallery.astro';
 import { i18n } from '../lib/i18n';
 
 interface Props {
-  project: CollectionEntry<'projects'>;
+  project: Project;
 }
 const { project } = Astro.props;
 const { title, regionId, pitch, metrics, stack, role, period, links, hero, gallery } = project.data;

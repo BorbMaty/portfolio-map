@@ -45,7 +45,7 @@ skills:
   - { group: LLMs / agents, items: [Claude Code, AI agents, prompt engineering, MCP] }
   - { group: Networking, items: [IP camera surveillance, network design, field work] }
   - group: Electronics
-    items: [analog and digital electronics, VHDL, microprocessor systems (university level, fundamentals)]
+    items: [analog and digital electronics, VHDL, "microprocessor systems (university level, fundamentals)"]
   - { group: Hardware / fabrication, items: [Raspberry Pi, FDM 3D printing (PLA/PETG), Prusa Slicer, Bambu Slicer] }
   - group: Tools
     items: [Git, GitHub, Linux, VS Code, Unity, LaTeX, MS Office, Google Workspace, Sony Vegas Pro, Photoshop]
@@ -58,7 +58,7 @@ experience:
       - Taught from visual, block-based programming up to text-based languages (Python, JavaScript)
       - Adapted lesson plans to each group's level; built problem-solving and creative thinking
   - title: Network and IT intern
-    org: ICCO Smart Solutions, Ghidfalău (Vidombák)
+    org: ICCO Smart Solutions, Ghimbav (Vidombák)
     period: Jun 2024 (3 weeks)
     details:
       - Drew up and carried out network plans for IP camera surveillance systems

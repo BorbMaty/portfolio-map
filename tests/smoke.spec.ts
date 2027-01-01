@@ -25,6 +25,12 @@ const published = projects.filter((p) => !p.draft).map((p) => p.slug);
 const drafts = projects.filter((p) => p.draft).map((p) => p.slug);
 const videoProjects = projects.filter((p) => !p.draft && p.youtube).map((p) => p.slug);
 
+// Every page of the site, in every language.
+const pages = LANGS.flatMap((lang) =>
+  ['/', '/cv/', '/about/', ...published.map((s) => `/projects/${s}/`)].map(i18n(lang).href),
+);
+const cvPdfs = LANGS.map((lang) => `/cv${i18n(lang).suffix}.pdf`);
+
 // Same fallback as astro.config.mjs: run the tests with the SITE_URL the build used.
 const site = process.env.SITE_URL || 'http://localhost:4321';
 
@@ -39,6 +45,8 @@ test('English has no URL prefix, and an unknown locale falls back to it', () => 
   expect(i18n('en').href('/cv/')).toBe('/cv/');
   expect(i18n(undefined).lang).toBe('en');
   expect(i18n('xx').lang).toBe('en');
+  expect(i18n('hu').href('/#contact')).toBe('/hu/#contact');
+  expect(i18n('hu').path('/hu/cv/')).toBe('/cv/');
   expect(langPaths().map((p) => p.params.lang)).toEqual(LANGS.map((l) => (l === 'en' ? undefined : l)));
 });
 
@@ -54,11 +62,49 @@ for (const lang of LANGS) {
   });
 }
 
+test('the switcher opens the same page in the other language, and hreflang lists every version', async ({ page }) => {
+  for (const path of ['/', '/cv/', `/projects/${published[0]}/`]) {
+    await page.goto(path);
+    for (const lang of LANGS) {
+      const url = new URL(i18n(lang).href(path), site).href;
+      await expect(page.locator(`link[rel="alternate"][hreflang="${lang}"]`)).toHaveAttribute('href', url);
+    }
+    await expect(page.locator('link[hreflang="x-default"]')).toHaveAttribute('href', new URL(path, site).href);
+    for (const lang of [...LANGS].reverse()) {
+      await page.locator(`.langs a[hreflang="${lang}"]`).click();
+      await expect(page).toHaveURL(i18n(lang).href(path));
+      await expect(page.locator('.langs a[aria-current]')).toHaveAttribute('hreflang', lang);
+    }
+  }
+  // The 404 page has no other version: its switcher leads home.
+  await page.goto('/no-such-page/');
+  await expect(page.locator('.langs a[hreflang="hu"]')).toHaveAttribute('href', '/hu/');
+  await expect(page.locator('link[hreflang]')).toHaveCount(0);
+});
+
+test('no page scrolls sideways on a 320 px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of pages) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+});
+
+test('the site fonts contain every letter the pages use', async ({ page }) => {
+  // The hu-ro font files are small subsets (astro.config.mjs): a letter missing from them would show in another font.
+  for (const path of pages) {
+    await page.goto(path);
+    const text = (await page.locator('body').innerText()) + (await page.title());
+    const extended = [...new Set(text.match(/[\u0100-\u024f]/g) ?? [])].join('');
+    expect(extended, path).toMatch(/^[ĂăŐőŰűȘșȚț]*$/);
+  }
+});
+
 test('there is at least one published project', () => {
   expect(published.length).toBeGreaterThan(0);
 });
 
-for (const path of ['/', '/cv/', '/about/', '/cv.pdf', '/map/preview.webp', ...published.map((s) => `/projects/${s}/`)]) {
+for (const path of [...pages, ...cvPdfs, '/map/preview.webp']) {
   test(`GET ${path} returns 200`, async ({ request }) => {
     const res = await request.get(path);
     expect(res.status()).toBe(200);
@@ -79,7 +125,6 @@ test('unknown route shows the 404 page', async ({ page }) => {
 test('internal links resolve directly, without redirects', async ({ page, request }) => {
   // Collect every same-site link from every page, then require a direct 200: a slash-less page link
   // would cost a redirect per click on Cloudflare Pages.
-  const pages = ['/', '/cv/', '/about/', ...published.map((s) => `/projects/${s}/`)];
   const links = new Set<string>();
   for (const path of pages) {
     await page.goto(path);
@@ -126,8 +171,10 @@ for (const slug of published) {
 
 for (const slug of drafts) {
   test(`draft ${slug} is not published or linked`, async ({ page, request }) => {
-    expect((await request.get(`/projects/${slug}/`)).status()).toBe(404);
-    for (const path of ['/', '/cv/']) {
+    for (const lang of LANGS) {
+      expect((await request.get(i18n(lang).href(`/projects/${slug}/`))).status()).toBe(404);
+    }
+    for (const path of pages) {
       await page.goto(path);
       await expect(page.locator(`a[href*="/projects/${slug}"]`)).toHaveCount(0);
     }
@@ -135,7 +182,7 @@ for (const slug of drafts) {
 }
 
 test('every image has alt text; content images describe themselves', async ({ page }) => {
-  for (const path of ['/', '/cv/', '/about/', ...published.map((s) => `/projects/${s}/`)]) {
+  for (const path of pages) {
     await page.goto(path);
     // Decorative images (quest-log thumbnails, map backdrop) carry alt="" on purpose; a missing attribute is a bug.
     await expect(page.locator('img:not([alt])'), `${path}: <img> without alt`).toHaveCount(0);
@@ -148,11 +195,11 @@ test('every image has alt text; content images describe themselves', async ({ pa
 });
 
 test('Download CV saves a real PDF with a name-based ASCII filename', async ({ page }) => {
-  for (const path of ['/', '/cv/']) {
+  for (const [path, name] of LANGS.flatMap((l) => ['/', '/cv/'].map((p) => [i18n(l).href(p), i18n(l).t.downloadCv]))) {
     await page.goto(path);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('link', { name: 'Download CV (PDF)' }).click(),
+      page.getByRole('link', { name }).click(),
     ]);
     // e.g. Matyas-Levente-Borbath-CV.pdf: accents stripped, never the bare "cv.pdf" or an error page saved as .htm.
     expect(download.suggestedFilename(), path).toMatch(/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*-CV\.pdf$/);
@@ -220,8 +267,8 @@ test('gallery lightbox opens, browses with wrap-around and closes back to the th
 });
 
 /** Open the landing page, bring the map into view and wait until OpenSeadragon has drawn the first full view. */
-async function openLiveMap(page: import('@playwright/test').Page) {
-  await page.goto('/');
+async function openLiveMap(page: import('@playwright/test').Page, path = '/') {
+  await page.goto(path);
   await page.locator('#map').scrollIntoViewIfNeeded();
   await expect(page.locator('.map-frame.is-loaded')).toBeVisible({ timeout: 15_000 });
 }
@@ -283,20 +330,20 @@ test('the map keyboard keys cannot flip the terrain under the labels', async ({ 
   expect(await inFrame()).toEqual(before);
 });
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`map budgets (${colorScheme}): first view tiles < 800 KB, everything else < 300 KB`, async ({ page }) => {
+for (const [lang, colorScheme] of LANGS.flatMap((l) => [[l, 'light'], [l, 'dark']] as const)) {
+  test(`map budgets (${lang}, ${colorScheme}): first view tiles < 800 KB, everything else < 300 KB`, async ({ page }) => {
     // Collect the size promises and await them all before summing: sizes() resolves after the event fires.
     const pending: Promise<{ url: string; bytes: number }>[] = [];
     page.on('requestfinished', (r) => pending.push(r.sizes().then((s) => ({ url: r.url(), bytes: s.responseBodySize }))));
     await page.emulateMedia({ colorScheme }); // dark = the night theme, with the night render's tiles
-    await openLiveMap(page);
+    await openLiveMap(page, i18n(lang).href('/'));
     await page.waitForLoadState('networkidle');
     const sizes = await Promise.all(pending);
     const isTile = (u: string) => /\/map(-night)?\/terrain_files\//.test(u);
     const sum = (pick: (u: string) => boolean) => sizes.filter((s) => pick(s.url)).reduce((a, s) => a + s.bytes, 0);
     const tiles = sum(isTile);
     const rest = sum((u) => !isTile(u));
-    console.log(`map budget (${colorScheme}): tiles ${Math.round(tiles / 1024)} KB, rest ${Math.round(rest / 1024)} KB`);
+    console.log(`map budget (${lang}, ${colorScheme}): tiles ${Math.round(tiles / 1024)} KB, rest ${Math.round(rest / 1024)} KB`);
     expect(tiles).toBeGreaterThan(0);
     expect(tiles).toBeLessThan(800 * 1024);
     expect(rest).toBeLessThan(300 * 1024);
@@ -525,11 +572,11 @@ test('desktop: the quest log grid shows and the journey does not', async ({ page
 });
 
 test('only the two Latin font files are preloaded, and they exist', async ({ page, request }) => {
-  // Preloading latin-ext too would cost ~90 KB on pages that never show those letters.
+  // The Hungarian and Romanian letters are a separate file that only pages using them fetch.
   await page.goto('/');
   const hrefs = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!));
   expect(hrefs).toHaveLength(2);
-  // Each preloaded file must be the src of a Latin @font-face (unicode-range starting U+0000-00FF), not latin-ext:
+  // Each preloaded file must be the src of a Latin @font-face (unicode-range starting U+0000-00FF), not hu-ro:
   // Base.astro relies on Astro keeping the variant order of astro.config.mjs.
   const html = await page.content();
   for (const href of hrefs) {
@@ -539,7 +586,7 @@ test('only the two Latin font files are preloaded, and they exist', async ({ pag
   for (const href of hrefs) {
     const res = await request.get(href);
     expect(res.status()).toBe(200);
-    expect((await res.body()).length).toBeLessThan(60 * 1024); // Latin files are 15-48 KB; latin-ext Inter is 85 KB
+    expect((await res.body()).length).toBeLessThan(60 * 1024); // Latin files are 15-48 KB
   }
 });
 
@@ -619,7 +666,7 @@ function jpegSize(buf: Buffer): { width: number; height: number } {
   throw new Error('no SOF marker: not a JPEG');
 }
 
-for (const [path, card] of [['/', 'home'], ['/cv/', 'cv']] as const) {
+for (const [path, card] of LANGS.flatMap((l) => [['/', 'home'], ['/cv/', 'cv']].map(([p, c]) => [i18n(l).href(p), c + i18n(l).suffix]))) {
   test(`${path} has a 1200 x 630 link-preview card`, async ({ page, request }) => {
     await page.goto(path);
     const expected = new URL(`/og/${card}.jpg`, site).href; // on the configured site, like the other OG URLs

@@ -5,7 +5,7 @@ import { i18n, langPaths } from '../../lib/i18n';
 
 export const getStaticPaths = () => langPaths();
 
-const cv = await getCv();
+const cv = await getCv(Astro.currentLocale);
 const { t, href } = i18n(Astro.currentLocale);
 ---
 

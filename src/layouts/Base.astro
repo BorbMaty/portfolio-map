@@ -14,7 +14,7 @@ import '../styles/global.css';
 import type { ImageMetadata } from 'astro';
 import { Font, fontData, getImage } from 'astro:assets';
 import { getCv } from '../lib/content';
-import { i18n } from '../lib/i18n';
+import { i18n, DEFAULT_LANG, LANGS } from '../lib/i18n';
 
 interface Props {
   title: string;
@@ -25,16 +25,18 @@ interface Props {
   noindex?: boolean;
 }
 const { title, description, image, ogCard, jsonLd, noindex = false } = Astro.props;
-const cv = await getCv();
-const { lang, t, href } = i18n(Astro.currentLocale);
+const cv = await getCv(Astro.currentLocale);
+const { lang, t, href, path, suffix } = i18n(Astro.currentLocale);
+// This page in every language; pages that exist only once (404) offer the home pages instead.
+const versions = LANGS.map((l) => ({ lang: l, name: i18n(l).t.language, href: i18n(l).href(noindex ? '/' : path(Astro.url.pathname)) }));
 
 const fullTitle = title === cv.name ? title : `${title} · ${cv.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = image ? await getImage({ src: image, width: 1200, format: 'jpeg' }) : undefined;
-const ogUrl = og ? new URL(og.src, Astro.site) : ogCard ? new URL(`/og/${ogCard}.jpg`, Astro.site) : undefined;
+const ogUrl = og ? new URL(og.src, Astro.site) : ogCard ? new URL(`/og/${ogCard}${suffix}.jpg`, Astro.site) : undefined;
 // JSON in a <script>: escape "<" so no value can close the tag (e.g. a "</script>" in some future text).
 const jsonLdText = jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c');
-// The first variant of each font is its Latin file (astro.config.mjs lists latin before latin-ext).
+// The first variant of each font is its Latin file (astro.config.mjs lists latin before hu-ro).
 const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
   const url = fontData[v]?.[0]?.src[0]?.url;
   if (!url) throw new Error(`no font file for ${v}: check the fonts in astro.config.mjs`);
@@ -48,7 +50,7 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
     <meta charset="utf-8" />
     {/* Fonts (astro.config.mjs). The Latin files are preloaded so they usually arrive before the first paint: the
         metric-matched fallbacks need Arial / Times New Roman, which Linux and many phones lack, so a late swap can
-        still shift the layout there. <Font preload> would also fetch latin-ext, which most pages never use. */}
+        still shift the layout there. <Font preload> would also fetch the hu-ro files, which English pages rarely use. */}
     <Font cssVariable="--font-body" />
     <Font cssVariable="--font-display" />
     {latinFontUrls.map((url) => <link rel="preload" href={url} as="font" type="font/woff2" crossorigin />)}
@@ -56,6 +58,9 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {/* Tells search engines which page to show for which language; x-default is for everyone else. */}
+    {!noindex && versions.map((v) => <link rel="alternate" hreflang={v.lang} href={new URL(v.href, Astro.site)} />)}
+    {!noindex && <link rel="alternate" hreflang="x-default" href={new URL(versions.find((v) => v.lang === DEFAULT_LANG)!.href, Astro.site)} />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
@@ -95,6 +100,13 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
             <li><a href={href('/#contact')}>{t.nav.contact}</a></li>
           </ul>
         </nav>
+        <ul class="langs" role="list" aria-label={t.nav.languages}>
+          {versions.map((v) => (
+            <li>
+              <a href={v.href} lang={v.lang} hreflang={v.lang} aria-label={`${v.lang.toUpperCase()}: ${v.name}`} aria-current={v.lang === lang ? 'true' : undefined}>{v.lang.toUpperCase()}</a>
+            </li>
+          ))}
+        </ul>
         <button class="theme-toggle" type="button" aria-label={t.nav.nightTheme} aria-pressed="false">
           <span aria-hidden="true">☾</span>
         </button>
@@ -160,13 +172,32 @@ const latinFontUrls = (['--font-body', '--font-display'] as const).map((v) => {
   }
   nav ul {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap; /* the longer Hungarian labels do not fit one line at 320 px */
+    gap: 0 1rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   nav a {
     color: var(--text);
+  }
+  .langs {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .langs a {
+    display: block;
+    padding: 0.5rem; /* a comfortable tap target */
+    color: var(--muted);
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+  .langs a[aria-current] {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: underline;
   }
   .theme-toggle {
     min-width: 2.5rem;

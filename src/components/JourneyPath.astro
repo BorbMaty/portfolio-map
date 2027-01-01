@@ -12,7 +12,7 @@ import { getLandmarks } from '../map/landmarks';
 import { readMapImageSize } from '../map/mapImage';
 import { regions, JOURNEY } from '../map/regions';
 
-const projects = await getProjects();
+const projects = await getProjects(Astro.currentLocale);
 const landmarks = await getLandmarks(Astro.currentLocale);
 const { width, height } = readMapImageSize();
 const { t } = i18n(Astro.currentLocale);

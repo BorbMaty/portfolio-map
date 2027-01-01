@@ -8,9 +8,9 @@ import Base from './Base.astro';
 import { cvPdfName, getCv, getProjects, isEmail, isUrl } from '../lib/content';
 import { i18n } from '../lib/i18n';
 
-const cv = await getCv();
-const projects = await getProjects();
-const { t, href } = i18n(Astro.currentLocale);
+const cv = await getCv(Astro.currentLocale);
+const projects = await getProjects(Astro.currentLocale);
+const { t, href, suffix } = i18n(Astro.currentLocale);
 ---
 
 <Base title={t.cv.title} description={t.cv.description(cv.name, cv.headline)} ogCard="cv">
@@ -23,7 +23,7 @@ const { t, href } = i18n(Astro.currentLocale);
         <li>{isEmail(cv.email) ? <a href={`mailto:${cv.email}`}>{cv.email}</a> : cv.email}</li>
         {cv.links.map((l) => <li>{isUrl(l.href) ? <a href={l.href}>{l.label}</a> : `${l.label}: ${l.href}`}</li>)}
       </ul>
-      <p class="no-print"><a href="/cv.pdf" download={cvPdfName(cv.name)}>{t.downloadCv}</a></p>
+      <p class="no-print"><a href={`/cv${suffix}.pdf`} download={cvPdfName(cv.name)}>{t.downloadCv}</a></p>
     </header>
 
     <section aria-labelledby="cv-summary">
