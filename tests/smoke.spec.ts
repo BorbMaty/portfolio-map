@@ -635,6 +635,9 @@ test('the landing page describes the person for search engines (JSON-LD)', async
   const cvName = readFileSync(new URL('../src/content/cv.yaml', import.meta.url), 'utf8').match(/^name:\s*(.+)$/m)?.[1];
   expect(data['@type']).toBe('Person');
   expect(data.name).toBe(cvName);
+  // The headline describes the person; it must not be published as a job title.
+  expect(data.description).toBeTruthy();
+  expect(data).not.toHaveProperty('jobTitle');
   expect(data.url).toBe(new URL('/', site).href);
   expect(data.sameAs.length).toBeGreaterThan(0);
   expect(data.sameAs.every((u: string) => u.startsWith('https://'))).toBe(true);

@@ -80,7 +80,7 @@ theme. Body text stays modern and readable; the fantasy is in the frame, not the
 The map is the experience, but never the only door: a recruiter must reach the CV in one click.
 
 1. **Landing (above the fold):** the full map, faded, with a parchment banner over it: name, role
-   ("Software engineer — ML, XR, cloud"), the one-line story, and three buttons: *Explore the map · View CV ·
+   ("Computer science graduate — ML, XR, cloud"), the one-line story, and three buttons: *Explore the map · View CV ·
    Contact*. The two flagships glow and pulse.
 2. **Map mode (desktop):** pan with drag, zoom with buttons, double-click or pinch (the wheel keeps scrolling the
    page, decided 2026-11-28); click a landmark → the camera flies to it, then the project page opens with a
