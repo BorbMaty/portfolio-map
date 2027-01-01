@@ -111,7 +111,8 @@ Status: `[x]` done · `[ ]` open.
   and the short privacy note (no cookies; cookieless analytics; theme kept in the browser).
 - [ ] **3.4** Domain, final Lighthouse and content check → **launch**.
   - [x] **3.4a** Privacy note on `/about/`, linked from the footer; Lighthouse CI also audits a project page.
-  - [ ] **3.4b** Domain (`SITE_URL`), Search Console, and Mara's check of the CV and the final map.
+  - [x] **3.4b** Domain: `https://borbmaty.com` (`SITE_URL`).
+  - [ ] **3.4c** Search Console, and Mara's check of the CV and the final map.
 
 ## Later
 

@@ -83,7 +83,7 @@ One-time setup:
 3. GitHub repo → Settings → Secrets and variables → Actions:
    - secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (the id in the dashboard URL)
    - variables `CLOUDFLARE_PROJECT` (the project name) and `SITE_URL` (no trailing slash; currently
-     `https://portfoliobml.pages.dev` until a domain is chosen)
+     `https://borbmaty.com`)
 4. Pages project → Metrics → **Web Analytics** → Enable. Cloudflare injects the beacon on each deploy; no code.
 
 Every push to `main` then builds, tests, runs Lighthouse (mobile; performance >= 0.9, accessibility >= 0.95),

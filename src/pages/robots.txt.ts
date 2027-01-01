@@ -1,6 +1,6 @@
 /**
  * /robots.txt (phase 3.3): every crawler may read everything, and here is the sitemap. A static endpoint rather than a
- * file in public/, so the sitemap URL follows SITE_URL (pages.dev now, a name domain later).
+ * file in public/, so the sitemap URL follows SITE_URL.
  */
 import type { APIRoute } from 'astro';
 

@@ -8,7 +8,7 @@ Full plan: `docs/PLAN.md`. Phases and gates: `docs/ROADMAP.md` (one PR per phase
 - Plain CSS with custom properties; two themes `day` (default) and `night`; no UI framework
 - One Preact island only: `src/map/MapIsland.tsx`
 - Playwright (PDF generation + smoke tests), Lighthouse CI in GitHub Actions
-- Hosting: Cloudflare Pages project `portfoliobml` (live: https://portfoliobml.pages.dev), static output, deployed
+- Hosting: Cloudflare Pages project `portfoliobml` (live: https://borbmaty.com), static output, deployed
   from GitHub Actions with `pnpm dlx wrangler` (not wrangler-action: it fails under pnpm 12).
   Site URL from env `SITE_URL`.
 - Package manager: pnpm. Ask before adding any dependency.
