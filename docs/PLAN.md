@@ -139,7 +139,7 @@ src/
     projects/        tractor-vr.mdx, printer-monitor.mdx, agriculture-cnn.mdx,
                      solar-system.mdx, sapi-foglalo.mdx
     cv.yaml          education, skills, experience (feeds /cv and the PDF)
-    config.ts        content schema (title, region, weight, stack, metrics, links, media)
+    config.ts        content schema (title, regionId, weight, stack, metrics, links, media)
   map/
     realm.svg        layered map art (terrain, rivers, labels)
     regions.ts       region id → landmark position, project slug, zoom level

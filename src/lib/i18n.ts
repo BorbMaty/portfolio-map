@@ -26,8 +26,8 @@ const en = {
   home: {
     exploreMap: 'Explore the map',
     mapHeading: 'The map',
-    // Three parts, because the middle one is a link.
-    mobileNote: ['On small screens the realm is a journey: ', 'follow it', ' below.'],
+    // Named parts, because the middle one is a link (and an array's length would not be type-checked).
+    mobileNote: { before: 'On small screens the realm is a journey: ', link: 'follow it', after: ' below.' },
     questLog: 'Quest log',
     journey: 'Journey through the realm',
     email: 'Email',
@@ -82,10 +82,10 @@ const en = {
     privacy: {
       heading: 'Privacy',
       intro: 'This site sets no cookies and has no ads or accounts.',
-      items: [
+      analytics:
         'Visits are counted with Cloudflare Web Analytics, which uses no cookies. Cloudflare also hosts the site, so it processes technical data such as your IP address to deliver the pages.',
+      storage:
         'Your day or night theme choice is saved in your browser. The map regions you have visited are remembered only until you close the tab. These saved values are not sent anywhere.',
-      ],
     },
   },
 };

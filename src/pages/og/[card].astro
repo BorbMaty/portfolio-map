@@ -3,7 +3,7 @@
  * Link-preview cards (phase 3.3): what LinkedIn, Slack, WhatsApp etc. show when / or /cv/ is shared.
  * Each card is a 1200 x 630 page in the site's own fonts over the map; scripts/build-og.ts screenshots it to
  * dist/og/<card>.jpg after the build and then deletes this page from dist/, so only the image is deployed.
- * The text comes from cv.yaml, so the cards never drift from the site.
+ * The text comes from cv.yaml and i18n.ts, so the cards never drift from the site.
  */
 import type { GetStaticPaths } from 'astro';
 import { Font } from 'astro:assets';

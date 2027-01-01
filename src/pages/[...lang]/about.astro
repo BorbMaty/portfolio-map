@@ -17,7 +17,10 @@ const { t, href } = i18n(Astro.currentLocale);
     <section aria-labelledby="privacy">
       <h2 id="privacy">{t.about.privacy.heading}</h2>
       <p>{t.about.privacy.intro}</p>
-      <ul>{t.about.privacy.items.map((item) => <li>{item}</li>)}</ul>
+      <ul>
+        <li>{t.about.privacy.analytics}</li>
+        <li>{t.about.privacy.storage}</li>
+      </ul>
     </section>
   </div>
 </Base>

@@ -50,7 +50,7 @@ const cardWidths = [320, 660, 990, 1320];
 
   <section id="map" class="wrap" aria-labelledby="map-heading">
     <h2 id="map-heading">{t.home.mapHeading}</h2>
-    <p class="map-mobile-note">{t.home.mobileNote[0]}<a href="#projects">{t.home.mobileNote[1]}</a>{t.home.mobileNote[2]}</p>
+    <p class="map-mobile-note">{t.home.mobileNote.before}<a href="#projects">{t.home.mobileNote.link}</a>{t.home.mobileNote.after}</p>
     {/* client:visible: no map JS until the map scrolls into view (never on phones, where it is hidden). */}
     <MapIsland client:visible strings={t.map} landmarks={landmarks} fog={fog} width={mapSize.width} height={mapSize.height} />
   </section>
