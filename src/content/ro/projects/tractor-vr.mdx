@@ -1,6 +1,6 @@
 ---
 title: Tractor VR
-pitch: Simulator VR de tractor pentru Meta Quest 2, cu model fizic real, utilaje funcționale și un tutorial de 9 lecții.
+pitch: Simulator VR de tractor pentru Meta Quest 2, cu un model realist al fizicii, utilaje funcționale și un tutorial de 9 lecții.
 period: oct. – nov. 2026
 role: Dezvoltator unic (proiect universitar, Sapientia IRUM)
 metrics:
@@ -8,7 +8,7 @@ metrics:
   - { label: Cadre peste buget, value: "1,4 %" }
   - { label: Timp GPU pe cadru, value: "12,0 ms din 13,9 ms" }
   - { label: Medie PC VR, value: "89,7 fps la 90 Hz" }
-links: [Cod sursă, Modelul fizic]
+links: [Cod sursă, Modelul de fizică]
 heroAlt: Tractorul verde John Deere 6195M pe drumul fermei, lângă două silozuri de cereale și o poartă de lemn
 galleryAlts:
   - Tractorul trage un plug albastru pe câmp și lasă brazde închise la culoare
@@ -35,11 +35,11 @@ Quest 2, unde un GPU mobil are la dispoziție 13,9 ms pe cadru la 72 Hz pentru f
 
 Conduci un John Deere 6195M din cabină, la o fermă de lângă Reghin, ziua, la amurg sau noaptea. Cabina funcționează: apuci
 volanul, maneta de viteză și manetele hidraulice, apeși comutatoarele consolei cu vârful degetului (sau cu urmărirea
-mâinilor) și deschizi ușile. Patru echipamente se montează pe suspensia în trei puncte și pe cea frontală, ambele
+mâinilor) și deschizi ușile. Patru utilaje se montează pe ridicătorul în trei puncte și pe cel frontal, ambele
 funcționale: un plug care lasă brazde, o cositoare frontală care chiar taie iarba, o greutate frontală de 900 kg și o
 remorcă basculantă.
 
-În modul liber poți explora. Tutorialul te învață totul în nouă lecții care se verifică singure, fiecare notată cu una până la
+În modul liber poți explora. Tutorialul te învață totul în nouă lecții cu verificare automată, fiecare notată cu una până la
 cinci stele, de la pornire până la arat.
 
 ## Arhitectura
@@ -56,7 +56,7 @@ rezultatele în repository.
 
 Tractorul este un corp rigid de 7,5 t pe patru roți raycast, simulat la 90 Hz. Fiecare anvelopă are un cerc de frecare, deci
 frânarea, virarea și tracțiunea împart aceeași aderență, iar solul decide câtă aderență există: rezistența la rulare crește
-de la 0,015 pe asfalt la 0,15 în noroi. Transmisia are tracțiune integrală, blocarea diferențialului și o cutie de viteze
+de la 0,015 pe asfalt la 0,15 în noroi. Transmisia are tracțiune integrală, diferențial blocabil și o cutie de viteze
 20F/20R, automată sau manuală, acționată după o curbă de cuplu.
 
 Fiecare formulă este descrisă, cu simboluri și valori, în [documentul despre fizică](https://github.com/BorbMaty/TractorVR/blob/main/docs/PHYSICS.md) (în engleză).
@@ -78,7 +78,7 @@ vizibil.
 
 ## Ce am învățat
 
-Măsoară pe dispozitivul țintă, devreme și des. Bugetul de cadru al Quest-ului a hotărât mai mult din proiect decât orice
+Măsoară pe dispozitivul țintă, devreme și des. Bugetul de timp pe cadru al Quest-ului a influențat proiectul mai mult decât orice
 listă de funcții: variantele ușoare ale modelelor și densitatea ierbii de pe pajiște au venit din testele de performanță.
 Generarea modelelor prin scripturi a făcut acest lucru posibil, fiindcă modificarea unui singur script actualizează ambele
 versiuni deodată.

@@ -204,7 +204,7 @@ const ro: Strings = {
     email: 'E-mail',
   },
   map: {
-    canvas: 'Hartă: trage sau folosește tastele săgeți pentru a o deplasa',
+    canvas: 'Hartă: trage sau folosește tastele săgeată pentru a o deplasa',
     zoomIn: 'Mărește',
     zoomOut: 'Micșorează',
   },
@@ -241,7 +241,7 @@ const ro: Strings = {
     education: 'Studii',
     publications: 'Publicații',
     awards: 'Premii',
-    volunteering: 'Conducere și voluntariat',
+    volunteering: 'Leadership și voluntariat',
     skills: 'Competențe',
     languages: 'Limbi',
   },

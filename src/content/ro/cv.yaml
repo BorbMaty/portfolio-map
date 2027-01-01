@@ -41,7 +41,7 @@ skills:
   - { group: Programare, items: [C, C++, Python, Java, JavaScript, SQL, Bash, VHDL, MongoDB] }
   - { group: AI / învățare automată și cloud, items: [YOLOv8, vedere artificială, pipeline-uri ML, Google Cloud, Terraform] }
   - { group: LLM / agenți, items: [Claude Code, agenți AI, prompt engineering, MCP] }
-  - { group: Rețele, items: [supraveghere cu camere IP, proiectare de rețele, lucru pe teren] }
+  - { group: Rețele, items: [supraveghere cu camere IP, proiectare de rețele, muncă pe teren] }
   - group: Electronică
     items: [electronică analogică și digitală, VHDL, "sisteme cu microprocesoare (nivel universitar, noțiuni de bază)"]
   - { group: Hardware / fabricație, items: [Raspberry Pi, imprimare 3D FDM (PLA/PETG), Prusa Slicer, Bambu Slicer] }
@@ -52,9 +52,9 @@ experience:
     org: LogiScool, Târgu Mureș
     period: oct. 2025 – iun. 2026
     details:
-      - Cursuri săptămânale de programare și competențe digitale pentru 7–18 ani, după programa certificată LogiScool
+      - Cursuri săptămânale de programare și competențe digitale pentru elevi de 7–18 ani, după programa certificată LogiScool
       - Predare de la programarea vizuală, pe blocuri, până la limbajele bazate pe text (Python, JavaScript)
-      - Adaptarea lecțiilor la nivelul fiecărei grupe; dezvoltarea gândirii creative și a rezolvării de probleme
+      - Adaptarea lecțiilor la nivelul fiecărei grupe; dezvoltarea gândirii creative și a capacității de a rezolva probleme
   - title: Practicant rețele și IT
     org: ICCO Smart Solutions, Ghimbav
     period: iun. 2024 (3 săptămâni)
