@@ -8,16 +8,20 @@
 import type { GetStaticPaths } from 'astro';
 import { Font } from 'astro:assets';
 import { getCv } from '../../lib/content';
-import { i18n } from '../../lib/i18n';
+import { i18n, LANGS } from '../../lib/i18n';
 import { getFog } from '../../map/landmarks';
 import { readMapImageSize } from '../../map/mapImage';
 import { DENSE_CLOUD_SPREAD, FOG_RADIUS } from '../../map/regions';
 
-export const getStaticPaths = (() => [{ params: { card: 'home' } }, { params: { card: 'cv' } }]) satisfies GetStaticPaths;
+// home, cv, home-hu, cv-hu, ...: the names Base.astro links to.
+export const getStaticPaths = (() =>
+  LANGS.flatMap((lang) =>
+    (['home', 'cv'] as const).map((card) => ({ params: { card: card + i18n(lang).suffix }, props: { card, lang } })),
+  )) satisfies GetStaticPaths;
 
-const { card } = Astro.params;
-const cv = await getCv();
-const { lang, t } = i18n(Astro.currentLocale);
+const { card, lang } = Astro.props;
+const cv = await getCv(lang);
+const { t } = i18n(lang);
 const host = Astro.site?.host;
 
 // The map's dense fog (drafts, the Keep) goes on the card too, so a shared link never shows what the site hides.
@@ -48,7 +52,7 @@ const fog = (await getFog())
   <body style={mapStyle}>
     {fog.map((f) => <div class="fog" style={{ left: `${f.x - fogR}px`, top: `${f.y - fogR}px`, width: `${2 * fogR}px`, height: `${2 * fogR}px` }} />)}
     <div class="card">
-      {card === 'cv' && <p class="kicker">Curriculum Vitae</p>}
+      {card === 'cv' && <p class="kicker">{t.cv.kicker}</p>}
       <h1>{cv.name}</h1>
       <p class="headline">{cv.headline}</p>
       {card === 'home' && <p class="story">{t.story}</p>}

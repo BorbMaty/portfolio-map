@@ -1,0 +1,81 @@
+---
+title: Tractor VR
+pitch: VR traktorszimulátor Meta Quest 2-re valódi fizikai modellel, működő munkagépekkel és 9 leckés oktatómóddal.
+period: 2026. okt. – nov.
+role: Egyéni fejlesztő (egyetemi projekt, Sapientia IRUM)
+metrics:
+  - { label: Quest 2 átlag, value: "70,9 fps 72 Hz-en" }
+  - { label: Kereten túli képkockák, value: "1,4 %" }
+  - { label: GPU-idő képkockánként, value: "12,0 ms a 13,9 ms-ból" }
+  - { label: PC VR átlag, value: "89,7 fps 90 Hz-en" }
+links: [Forráskód, Fizikai modell]
+heroAlt: A zöld John Deere 6195M traktor a földúton, két gabonasiló és egy fakapu mellett
+galleryAlts:
+  - A traktor kék ekét húz a szántóföldön, sötét barázdákat hagyva maga után
+  - A traktor piros frontkaszával egy zöld réten
+  - Zöld billenős pótkocsi a traktor mögött, felemelve, amint az útra üríti a rakományát
+  - "Kilátás a fülkéből egy lecke közben: balra a lecke táblája, jobbra a fülke kezelőszerveinek érintőpanelje"
+  - "A gazdaság felülről: pajta, gépszín, két siló és a lakóház egy betonudvar körül, mögöttük szántóföldek és dombok"
+  - A traktor alkonyatkor, bekapcsolt fényszórókkal és munkalámpákkal
+---
+import { Image } from 'astro:assets';
+import physicsGears from '../../../assets/media/tractor-vr/physics-gears.webp';
+import benchGpu from '../../../assets/media/tractor-vr/bench-gpu.webp';
+
+A licencelt traktormodell nem része a repónak.
+
+## A probléma
+
+Egy traktorszimulátor csak akkor meggyőző, ha a gép valóban traktorként viselkedik: 7,5 t a tömege, a kerekei megcsúsznak a
+sárban, az eke, a kasza és a pótkocsi pedig megváltoztatja a vezetését. Azt akartam, hogy mindez önállóan fusson egy Meta
+Quest 2-n, ahol a mobil GPU-nak 72 Hz-en képkockánként 13,9 ms jut a fizikára, egy részletes fülkére és egy 2 × 2 km-es
+tájra.
+
+## Mit készítettem
+
+Egy John Deere 6195M-et vezetsz a fülkéből, egy Szászrégen melletti gazdaságban, nappal, alkonyatkor vagy éjszaka. A fülke
+működik: megfogod a kormányt, a sebességkart és a hidraulikakarokat, ujjheggyel (vagy kézkövetéssel) megnyomod a konzol
+kapcsolóit, és kinyitod az ajtókat. Négy eszköz kapcsolható a működő hárompont-függesztésre és a frontfüggesztésre: egy
+barázdát hagyó eke, egy frontkasza, amely tényleg lenyírja a rétet, egy 900 kg-os orrsúly és egy billenős pótkocsi.
+
+Szabad módban felfedezheted a környéket. Az oktatómód kilenc leckében tanít meg mindent az elindulástól a szántásig; a
+leckék maguk ellenőrzik a teljesítést, és egytől öt csillagig értékelnek.
+
+## Architektúra
+
+Egyetlen Unity 6 projektből (URP, OpenXR) három változat készül: önálló Quest, Linken át streamelt PC VR és monitoros
+asztali PC. Két minőségi szint választja el őket: a PC-s szint teljes részletességű modelleket és valódi árnyékokat ad
+hozzá.
+
+A környezet minden elemét, a pajtától az ezer fáig, egy Python-szkript modellezi Blenderben, és teljes (PC) meg könnyített
+(Quest) változatban exportálja, így a Quest-változat ugyanabból a forrásból épül újra, nem kézzel egyszerűsítve. Egy
+beépített teljesítményteszt minden változatban ugyanazt a 60 s-os útvonalat járja be, és az eredményeit a repóba írja.
+
+## Fizika
+
+A traktor egy 7,5 t-s merev test négy sugárkövetéses (raycast) keréken, 90 Hz-en szimulálva. Minden gumiabroncsnak súrlódási
+köre van, így a fékezés, a kormányzás és a vontatás ugyanazon a tapadáson osztozik, a tapadás mértékét pedig a talaj
+határozza meg: a gördülési ellenállás aszfalton 0,015, sárban 0,15. A hajtáslánc összkerékhajtást, differenciálzárat és egy
+20F/20R sebességváltót tartalmaz, automata vagy kézi módban, nyomatékgörbével meghajtva.
+
+Minden képlet le van írva a jelöléseivel és a számaival együtt a [fizikai dokumentumban](https://github.com/BorbMaty/TractorVR/blob/main/docs/PHYSICS.md) (angolul).
+A jármű minden módosítása után lefut egy automatikus vezetési teszt; a mért görbéi ugyanabban a dokumentumban vannak, a
+képletek által jósolt görbék mellett.
+
+<Image src={physicsGears} alt="Sebességváltó-diagram: motorfordulatszám a haladási sebesség függvényében mind a 20 fokozatra, és egy teljes gázas menet automata módban, amely 1300 és 1950 ford./perc között vált 50 km/h-ig" widths={[480, 800, 1200]} sizes="(max-width: 860px) 100vw, 800px" />
+
+## Teljesítmény
+
+Quest 2-n a teljes világ (gazdaság, szántóföldek, körülbelül 1000 fa, valódi égbolt) 72 Hz-en átlagosan 70,9 fps-sel fut; a
+képkockák 1,4 %-a lépi túl a keretet, szinte mind a fülkenézetben. A GPU-nak 12,0 ms kell a 13,9 ms-os képkockából. A
+környezet minden új elemét lemértem a headseten, mielőtt megtartottam: a táj 1,2–1,5 ms-ba kerül, bárhol is látszik.
+
+A táj előtt, a 4. fázisban mindhárom változat végig tartotta a képfrissítési frekvenciáját:
+
+<Image src={benchGpu} alt="Képkockánkénti GPU-idő a rendelkezésre álló kerethez képest a 4. fázis tesztjében: Quest 9,6 ms a 13,9-ből, PC VR 2,1 ms a 11,1-ből, asztali PC 2,0 ms a 6,9-ből" widths={[480, 800, 1200]} sizes="(max-width: 860px) 100vw, 800px" />
+
+## Mit tanultam
+
+Mérj a céleszközön, korán és gyakran. A Quest képkockakerete többet döntött el a tervezésben, mint bármelyik funkciólista:
+a könnyített modellváltozatok és a réti fű sűrűsége is teljesítménytesztekből jött. Ezt az tette megfizethetővé, hogy a
+modelleket szkriptek készítik: egyetlen szkript módosítása mindkét változatot egyszerre frissíti.

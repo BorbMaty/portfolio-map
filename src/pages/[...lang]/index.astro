@@ -12,9 +12,9 @@ import { readMapImageSize } from '../../map/mapImage';
 
 export const getStaticPaths = () => langPaths();
 
-const { t, href } = i18n(Astro.currentLocale);
-const cv = await getCv();
-const projects = await getProjects();
+const { t, href, suffix } = i18n(Astro.currentLocale);
+const cv = await getCv(Astro.currentLocale);
+const projects = await getProjects(Astro.currentLocale);
 const mapSize = readMapImageSize();
 const landmarks = await getLandmarks(Astro.currentLocale);
 const fog = await getFog();
@@ -85,7 +85,7 @@ const cardWidths = [320, 660, 990, 1320];
     <ul class="contact" role="list">
       <li>{isEmail(cv.email) ? <a href={`mailto:${cv.email}`}>{cv.email}</a> : <span>{t.home.email}: {cv.email}</span>}</li>
       {cv.links.map((l) => <li>{isUrl(l.href) ? <a href={l.href}>{l.label}</a> : <span>{l.label}: {l.href}</span>}</li>)}
-      <li><a class="button primary" href="/cv.pdf" download={cvPdfName(cv.name)}>{t.downloadCv}</a></li>
+      <li><a class="button primary" href={`/cv${suffix}.pdf`} download={cvPdfName(cv.name)}>{t.downloadCv}</a></li>
     </ul>
   </section>
 </Base>

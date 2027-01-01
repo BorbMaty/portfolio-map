@@ -1,0 +1,78 @@
+# Hungarian text of ../cv.yaml, worded after Mara's own Hungarian CV (2026-11). Same entries in the same order: the
+# build fails if a list has a different length. Email and links come from ../cv.yaml.
+name: Borbáth Mátyás-Levente
+headline: Számítástechnika BSc — ML, XR, felhő
+location: Marosvásárhely, Románia
+summary: >-
+  Számítástechnika alapszakon végeztem (BSc, Sapientia, 2026), jelenleg a fejlett mechatronikai rendszerek mesterképzés
+  hallgatója vagyok. Olyan szoftvereket készítek, amelyek látják, szimulálják és felügyelik a fizikai világot: egy felhős
+  MI-rendszert, amely felismeri a 3D nyomtatás hibáit (a szakdolgozatom, publikálva az AMIRA 2026-on), és egy VR
+  traktorszimulátort Meta Quest 2-re. Programozást tanítottam 7–18 éveseknek, és az egyetemi Gólyahét fő szervezőjeként
+  önkéntes csapatokat vezettem.
+education:
+  - degree: Mesterképzés (MSc), Fejlett mechatronikai rendszerek
+    school: Sapientia Erdélyi Magyar Tudományegyetem (EMTE), Marosvásárhely
+    period: 2026. okt. – jelenleg
+    details: []
+  - degree: Alapképzés (BSc), Számítástechnika
+    school: Sapientia Erdélyi Magyar Tudományegyetem (EMTE), Marosvásárhely
+    period: 2022. szept. – 2026. júl.
+    details:
+      - "Szakdolgozat: 3D nyomtatási folyamat monitorizálás és hibadetektálás mesterséges intelligenciával"
+      - >-
+        Fő tantárgyak: programozás és szoftvertervezés; mesterséges intelligencia; mikroprocesszoros rendszerek
+        tervezése és programozása; operációs rendszerek és számítógép-architektúrák; számítógép-hálózatok
+  - degree: Érettségi
+    school: Sepsiszentgyörgyi Református Kollégium, Sepsiszentgyörgy
+    period: 2018. szept. – 2022. júl.
+    details: []
+publications:
+  - title: Real-Time 3D Printing Process Monitoring and Fault Detection on Cloud-based Deep Learning
+    authors: Áron Fehér, Zoltán Szántó, Mátyás-Levente Borbáth
+    venue: AMIRA
+    year: "2026"
+    note: "Szekció: Data-driven Modelling of Engineering Systems / Drone Technologies and Industrial Applications"
+awards:
+  - { title: "MTDK: I. díj", year: "2026" }
+  - { title: "Kari TDK: II. díj", year: "2026" }
+  - { title: "OTDK: 2× jelölés", year: "2026" }
+skills:
+  - { group: Programozás, items: [C, C++, Python, Java, JavaScript, SQL, Bash, VHDL, MongoDB] }
+  - { group: MI / gépi tanulás és felhő, items: [YOLOv8, gépi látás, ML pipeline-ok, Google Cloud, Terraform] }
+  - { group: LLM / ágensek, items: [Claude Code, MI-ágensek, prompt engineering, MCP] }
+  - { group: Hálózatok, items: [IP-kamerás megfigyelés, hálózattervezés, terepmunka] }
+  - group: Elektronika
+    items: [analóg és digitális elektronika, VHDL, "mikroprocesszoros rendszerek (egyetemi szinten, alapismeretek)"]
+  - { group: Hardver / gyártás, items: [Raspberry Pi, FDM 3D nyomtatás (PLA/PETG), Prusa Slicer, Bambu Slicer] }
+  - group: Eszközök
+    items: [Git, GitHub, Linux, VS Code, Unity, LaTeX, MS Office, Google Workspace, Sony Vegas Pro, Photoshop]
+experience:
+  - title: Programozásoktató
+    org: LogiScool, Marosvásárhely
+    period: 2025. okt. – 2026. jún.
+    details:
+      - Heti programozás- és digitáliskompetencia-órák 7–18 éveseknek a LogiScool tanúsított tananyagával
+      - Oktatás a vizuális, blokkalapú programozástól a szöveges nyelvekig (Python, JavaScript)
+      - Óratervek igazítása a tudásszintekhez; problémamegoldó és kreatív gondolkodás fejlesztése
+  - title: Hálózati és informatikai gyakornok
+    org: ICCO Smart Solutions, Vidombák
+    period: 2024. jún. (3 hét)
+    details:
+      - IP-kamerás megfigyelőrendszerek hálózati terveinek elkészítése és kivitelezése
+      - IP-kamerák telepítése, konfigurálása és helyi hálózatba kötése a helyszínen
+volunteering:
+  - title: Hallgatói Önkormányzat, tag
+    org: Sapientia EMTE, Marosvásárhely
+    period: 2022. szept. – jelenleg
+    details:
+      - Aktív tag; önkéntes számos egyetemi rendezvényen
+      - A 2023-as és 2024-es Gólyahét fő szervezője – a logisztika, a csapatok és az időbeosztás koordinálása
+  - title: Cserkész
+    org: 115. sz. Bölöni Farkas Sándor Cserkészcsapat, Sepsiszentgyörgy
+    period: 2016. jún. – 2022
+    details:
+      - 6 év csapatmunka, vezetői tapasztalat és közösségi szolgálat
+languages:
+  - { name: magyar, level: anyanyelv }
+  - { name: angol, level: B2 }
+  - { name: román, level: B1 }

@@ -61,28 +61,51 @@ const projects = defineCollection({
 // A job or volunteer role on the CV.
 const role = z.object({ title: z.string(), org: z.string(), period: z.string(), details: z.array(z.string()) });
 
-const cv = defineCollection({
-  loader: glob({ pattern: 'cv.yaml', base: './src/content' }),
-  schema: z.object({
-    name: z.string(),
-    headline: z.string(),
-    location: z.string(),
-    email: z.string(),
-    links: z.array(z.object({ label: z.string(), href: z.string() })),
-    summary: z.string(),
-    education: z.array(
-      z.object({ degree: z.string(), school: z.string(), period: z.string(), details: z.array(z.string()) }),
-    ),
-    skills: z.array(z.object({ group: z.string(), items: z.array(z.string()) })),
-    experience: z.array(role),
-    // Optional sections: an empty list hides the section on /cv and in the PDF.
-    volunteering: z.array(role).default([]),
-    publications: z
-      .array(z.object({ title: z.string(), authors: z.string(), venue: z.string(), year: z.string(), note: z.string().optional() }))
-      .default([]),
-    awards: z.array(z.object({ title: z.string(), year: z.string() })).default([]),
-    languages: z.array(z.object({ name: z.string(), level: z.string() })),
-  }),
+const cvSchema = z.object({
+  name: z.string(),
+  headline: z.string(),
+  location: z.string(),
+  email: z.string(),
+  links: z.array(z.object({ label: z.string(), href: z.string() })),
+  summary: z.string(),
+  education: z.array(
+    z.object({ degree: z.string(), school: z.string(), period: z.string(), details: z.array(z.string()) }),
+  ),
+  skills: z.array(z.object({ group: z.string(), items: z.array(z.string()) })),
+  experience: z.array(role),
+  // Optional sections: an empty list hides the section on /cv and in the PDF.
+  volunteering: z.array(role).default([]),
+  publications: z
+    .array(z.object({ title: z.string(), authors: z.string(), venue: z.string(), year: z.string(), note: z.string().optional() }))
+    .default([]),
+  awards: z.array(z.object({ title: z.string(), year: z.string() })).default([]),
+  languages: z.array(z.object({ name: z.string(), level: z.string() })),
 });
 
-export const collections = { projects, cv };
+const cv = defineCollection({ loader: glob({ pattern: 'cv.yaml', base: './src/content' }), schema: cvSchema });
+
+// Translations, in src/content/<lang>/: text only. Facts that are the same in every language (links, images, stack,
+// order, draft) stay in the English files; lib/content.ts merges the two and checks that they match.
+const cvTexts = defineCollection({
+  loader: glob({ pattern: '*/cv.yaml', base: './src/content' }),
+  schema: cvSchema.omit({ email: true, links: true }).strict(),
+});
+const projectTexts = defineCollection({
+  loader: glob({ pattern: '*/projects/*.mdx', base: './src/content' }),
+  schema: z
+    .object({
+      title: z.string(),
+      pitch: z.string().max(120),
+      period: z.string(),
+      role: z.string(),
+      metrics: z.array(z.object({ label: z.string(), value: z.string() })),
+      /** Labels of the English file's links, in the same order. */
+      links: z.array(z.string()),
+      heroAlt: z.string().trim().min(1),
+      /** Alt texts of the English file's gallery, in the same order. */
+      galleryAlts: z.array(z.string().trim().min(1)).default([]),
+    })
+    .strict(),
+});
+
+export const collections = { projects, projectTexts, cv, cvTexts };

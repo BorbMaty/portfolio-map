@@ -5,11 +5,13 @@
  */
 
 /** Every published language. Adding one here makes TypeScript require its dictionary below, and builds its pages. */
-export const LANGS = ['en'] as const;
+export const LANGS = ['en', 'hu'] as const;
 export type Lang = (typeof LANGS)[number];
 export const DEFAULT_LANG: Lang = 'en';
 
 const en = {
+  /** The language's own name, for the switcher. */
+  language: 'English',
   story: 'I build software that sees, simulates and monitors the physical world.',
   viewCv: 'View CV',
   downloadCv: 'Download CV (PDF)',
@@ -22,6 +24,7 @@ const en = {
     contact: 'Contact',
     privacy: 'Privacy',
     nightTheme: 'Night theme',
+    languages: 'Language',
   },
   home: {
     exploreMap: 'Explore the map',
@@ -62,6 +65,7 @@ const en = {
   },
   cv: {
     title: 'CV',
+    kicker: 'Curriculum Vitae', // on the link-preview card
     description: (name: string, headline: string) => `CV of ${name}: ${headline}.`,
     summary: 'Summary',
     projects: 'Projects',
@@ -94,17 +98,106 @@ const en = {
 export type Strings = typeof en;
 export type RegionId = keyof Strings['regions'];
 
-const dictionaries: Record<Lang, Strings> = { en };
+const hu: Strings = {
+  language: 'Magyar',
+  story: 'Olyan szoftvereket készítek, amelyek látják, szimulálják és felügyelik a fizikai világot.',
+  viewCv: 'Önéletrajz',
+  downloadCv: 'Önéletrajz letöltése (PDF)',
+  nav: {
+    skip: 'Ugrás a tartalomhoz',
+    label: 'Fő menü',
+    map: 'Térkép',
+    projects: 'Projektek',
+    cv: 'Önéletrajz',
+    contact: 'Kapcsolat',
+    privacy: 'Adatvédelem',
+    nightTheme: 'Éjszakai téma',
+    languages: 'Nyelv',
+  },
+  home: {
+    exploreMap: 'Fedezd fel a térképet',
+    mapHeading: 'A térkép',
+    mobileNote: { before: 'Kis képernyőn a birodalom egy utazás: ', link: 'járd végig', after: ' lejjebb.' },
+    questLog: 'Küldetésnapló',
+    journey: 'Utazás a birodalmon át',
+    email: 'E-mail',
+  },
+  map: {
+    canvas: 'Térkép: húzással vagy a nyílbillentyűkkel mozgathatod',
+    zoomIn: 'Nagyítás',
+    zoomOut: 'Kicsinyítés',
+  },
+  regions: {
+    watchtower: 'Az Őrtorony',
+    homestead: 'A Tanya',
+    'harvest-fields': 'Aratóföldek',
+    observatory: 'A Csillagvizsgáló',
+    capital: 'Főváros',
+    village: 'Falu',
+    harbor: 'Kikötő',
+    keep: 'A Hadúr vára',
+  },
+  project: {
+    stack: 'Technológiák',
+    role: 'Szerep',
+    period: 'Időszak',
+    links: 'Linkek',
+    playVideo: 'Videó lejátszása',
+    gallery: 'Galéria',
+    viewer: 'Képnézegető',
+    close: 'Bezárás',
+    previous: 'Előző kép',
+    next: 'Következő kép',
+  },
+  cv: {
+    title: 'Önéletrajz',
+    kicker: 'Önéletrajz',
+    description: (name, headline) => `${name} önéletrajza: ${headline}.`,
+    summary: 'Összefoglaló',
+    projects: 'Projektek',
+    stack: 'Technológiák',
+    experience: 'Szakmai tapasztalat',
+    education: 'Tanulmányok',
+    publications: 'Publikációk',
+    awards: 'Tudományos elismerések',
+    volunteering: 'Vezetői és önkéntes tevékenység',
+    skills: 'Készségek',
+    languages: 'Nyelvismeret',
+  },
+  about: {
+    title: 'Rólam',
+    description: (name, headline) => `${name} bemutatkozása: ${headline}.`,
+    readCv: 'Olvasd el a teljes önéletrajzot',
+    privacy: {
+      heading: 'Adatvédelem',
+      intro: 'Ez az oldal nem használ sütiket, nincsenek rajta hirdetések és felhasználói fiókok.',
+      analytics:
+        'A látogatásokat a Cloudflare Web Analytics számolja, amely nem használ sütiket. Az oldalt is a Cloudflare szolgálja ki, ezért technikai adatokat, például az IP-címedet is kezeli, hogy az oldalakat eljuttassa hozzád.',
+      storage:
+        'A választott nappali vagy éjszakai témát a böngésződ menti el. A térképen meglátogatott régiókat csak addig jegyzi meg, amíg be nem zárod a lapot. Ezeket a mentett értékeket az oldal nem küldi el sehova.',
+    },
+  },
+};
+
+const dictionaries: Record<Lang, Strings> = { en, hu };
 
 /**
  * Everything a component needs to render in the page's language.
  * @param locale `Astro.currentLocale` (from the URL; undefined counts as English)
- * @returns `lang`, the interface texts `t`, and `href`, which adds the language prefix to a site path ("/cv/")
+ * @returns `lang`; the interface texts `t`; `href`, which adds the language prefix to a site path ("/cv/"); `path`, which
+ *   removes it again; and `suffix` for per-language files ("" or "-hu": cv.pdf, cv-hu.pdf)
  */
 export function i18n(locale: string | undefined) {
   const lang = LANGS.find((l) => l === locale) ?? DEFAULT_LANG;
-  const prefix = langParam(lang);
-  return { lang, t: dictionaries[lang], href: (path: string) => (prefix ? `/${prefix}${path}` : path) };
+  const param = langParam(lang);
+  const prefix = param ? `/${param}` : '';
+  return {
+    lang,
+    t: dictionaries[lang],
+    href: (path: string) => prefix + path,
+    path: (pathname: string) => pathname.slice(prefix.length),
+    suffix: param ? `-${param}` : '',
+  };
 }
 
 /** The `[...lang]` route parameter of a language: undefined (no URL segment) for English. */

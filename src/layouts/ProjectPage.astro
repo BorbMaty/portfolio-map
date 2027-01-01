@@ -3,14 +3,14 @@
  * Standalone, shareable project page: the site shell plus the project panel with its own OG tags. No map here
  * (decided 2026-11-28: the project alone reads more professionally); the landing map flies to the landmark, then
  * links here.
- * Props: project — a `projects` collection entry; the rendered MDX body goes in the default slot.
+ * Props: project — a project in the page's language (getProjects); the rendered MDX body goes in the default slot.
  */
-import type { CollectionEntry } from 'astro:content';
+import type { Project } from '../lib/content';
 import Base from './Base.astro';
 import ProjectPanel from '../components/ProjectPanel.astro';
 
 interface Props {
-  project: CollectionEntry<'projects'>;
+  project: Project;
 }
 const { project } = Astro.props;
 import { VISITED_KEY } from '../map/regions';

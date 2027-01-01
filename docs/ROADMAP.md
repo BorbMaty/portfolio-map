@@ -116,8 +116,9 @@ Status: `[x]` done · `[ ]` open.
 - [ ] **3.5** Languages: English, Hungarian, Romanian (decided 2027-01-02: everything is translated, project pages
   included; English keeps its URLs, the others live under `/hu/` and `/ro/`; no redirect by browser language).
   - [x] **3.5a** Groundwork: interface text in `src/lib/i18n.ts`, pages under `src/pages/[...lang]/`. No visible change.
-  - [ ] **3.5b** Hungarian: switcher, `hreflang`, translated projects and CV, `cv-hu.pdf`. Mara approves the text.
-    The `ő ű` (and Romanian `ș ț`) fonts must be subset: the full files are 93 KB, over the landing budget.
+  - [x] **3.5b** Hungarian: EN/HU switcher, `hreflang`, translated projects and CV, `cv-hu.pdf`, preview cards. The
+    `ő ű` (and Romanian `ș ț`) letters come from 6 KB font subsets (the full files are 93 KB, over the landing budget).
+    *Gate:* Mara approves the Hungarian text.
   - [ ] **3.5c** Romanian, with `cv-ro.pdf`. A native speaker checks the text.
 
 ## Later

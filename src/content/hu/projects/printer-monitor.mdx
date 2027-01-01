@@ -1,0 +1,52 @@
+---
+title: PrinterMonitor
+pitch: "3D nyomtatók MI-alapú felügyelete: három kamera, felhős feldolgozás és egy 9 hibatípust felismerő YOLOv8x modell."
+period: 2025 – 2026
+role: Egyéni fejlesztő, BSc-szakdolgozat; publikálva az AMIRA 2026-on
+metrics:
+  - { label: mAP50, value: "89,2 %" }
+  - { label: Felidézés (recall), value: "83,6 %" }
+  - { label: Feldolgozási idő, value: ~23 ms/képkocka }
+  - { label: Hibaosztályok, value: "9" }
+links: [Forráskód]
+heroAlt: "Az élő irányítópult: egy 3D nyomtató három kameraképe egy elrontott nyomtatással, mellette az észlelések eseménynaplója"
+galleryAlts:
+  - >-
+    Rendszerarchitektúra: a peremen egy Raspberry Pi három USB-kamerával, MediaMTX és Cloudflare-alagút; a Google Cloudban
+    Pub/Sub, Cloud Functions, egy Vertex AI YOLOv8x végpont, Firestore és a Firebase-en futó irányítópult
+  - "Az elemzési napló oldala: minden kamera legutóbbi képkockája, alatta a legutóbbi elemzések táblázata az észlelésekkel"
+---
+
+## A probléma
+
+Egy 3D nyomtatás órákig is eltarthat, és többnyire felügyelet nélkül fut. Ha elromlik (a szál összegubancolódik, egy réteg
+elcsúszik, a darab leválik a tárgyasztalról), a nyomtató megy tovább: pazarolja az anyagot és az időt, és a gép is
+megsérülhet. Az ember csak akkor veszi észre, amikor visszatér.
+
+## Mit készítettem
+
+Egy felügyeleti rendszert, amely három kamerával figyeli a nyomtatót, és kilencféle hibát ismer fel valós időben. A modell
+egy YOLOv8x hálózat, amelyet saját készítésű és saját magam által annotált adathalmazon tanítottam. 89,2 % mAP50-et és
+83,6 % felidézést ér el, egy képkockát pedig körülbelül 23 ms alatt elemez.
+
+A nyomtatást tönkretevő négy hibáról (szálgubanc, letapadás hiánya, rétegcsúszás, felhajlás) azonnal e-mail megy ki; a
+többi egy élő irányítópultra kerül. Az irányítópulton WebRTC-n keresztül látható a három kamerakép, rajtuk az
+észlelésekkel, valamint egy napló minden elemzett képkockával. A felvétel egy kapcsolóval távolról is szüneteltethető.
+
+## Architektúra
+
+A peremen egy Raspberry Pi 4B dolgozik. A MediaMTX a három kameraképet WebRTC-folyamokká alakítja, amelyek egy
+Cloudflare-alagúton keresztül érhetők el, egy kis Python-szolgáltatás pedig a Google Cloud Pub/Subba küldi a képkockákat.
+
+A felhőben egy elosztó Cloud Function továbbítja az egyes képkockákat egy Vertex AI végpontnak, amely T4 GPU-n futtatja a
+modellt. Az 5 s-nál régebbi képkockákat eldobja, így az újrainduló modellt nem árasztja el a felgyűlt sor. A modell minden
+képkockáról közzéteszi az eredményt, akkor is, ha az üres; egy második Cloud Function ezt a Firestore-ba menti, riasztást
+ad ki és elküldi az e-maileket. Az irányítópult egy egyszerű JavaScript-oldal a Firebase Hostingon, amely a Firestore
+változásait figyeli. A teljes infrastruktúra Terraformban van leírva.
+
+## Mit tanultam
+
+Végigépítettem a teljes utat a nyomtatóra szerelt kamerától a riasztó e-mailig, és ebből megtanultam, hogy egy működő
+rendszernek a modell a legkisebb része. A munka nagyja a körülötte lévő dolgokra ment el: hogy a képkockák megbízhatóan
+eljussanak a Pi-ről a felhőbe, hogy a GPU-s végpont ne fulladjon bele a felgyűlt sorba, és hogy a költsége kordában
+maradjon, mert egyedül a T4 GPU kerül igazán pénzbe.
