@@ -242,6 +242,6 @@ Phase 0 runs alongside phase 1; the map art in phase 3 can keep improving after 
 - [x] Art style: realistic terrain — decided
 - [ ] Village: Sapi-Foglalo, movie_catalog, or neither
 - [ ] Include Warchief's Keep at launch, or later
-- [ ] Domain name
+- [x] Domain name: borbmaty.com
 - [ ] Fantasy names for the regions (keep these, or invent new ones)
 - [x] Photo of yourself on the Capital panel: decided (answer not recorded in the PDF)
