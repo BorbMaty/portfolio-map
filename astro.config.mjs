@@ -2,7 +2,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import preact from '@astrojs/preact';
 
-// SITE_URL is set per environment (domain not chosen yet). || not ??: CI passes an empty string when the variable is unset.
+// SITE_URL is set per environment (CI: the repo variable, https://borbmaty.com). || not ??: CI passes an empty string when the variable is unset.
 const site = process.env.SITE_URL || 'http://localhost:4321';
 
 // Fontsource's unicode ranges (from the packages' CSS): a page downloads latin-ext only when it shows ő, ű, ș, ț etc.
