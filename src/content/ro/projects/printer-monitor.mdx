@@ -1,0 +1,53 @@
+---
+title: PrinterMonitor
+pitch: "Monitorizare AI pentru imprimante 3D: trei camere, procesare în cloud și un model YOLOv8x care recunoaște 9 defecte."
+period: 2025 – 2026
+role: Dezvoltator unic, lucrare de licență; publicată la AMIRA 2026
+metrics:
+  - { label: mAP50, value: "89,2 %" }
+  - { label: Recall, value: "83,6 %" }
+  - { label: Timp de analiză, value: ~23 ms/cadru }
+  - { label: Tipuri de defecte, value: "9" }
+links: [Cod sursă]
+heroAlt: "Panoul live: trei imagini de la camerele unei imprimante 3D cu o piesă ratată, lângă jurnalul detecțiilor"
+galleryAlts:
+  - >-
+    Arhitectura sistemului: local, un Raspberry Pi cu trei camere USB, MediaMTX și un tunel Cloudflare; în Google Cloud,
+    Pub/Sub, Cloud Functions, un endpoint Vertex AI cu YOLOv8x, Firestore și panoul găzduit pe Firebase
+  - "Pagina jurnalului de analize: ultimul cadru de la fiecare cameră, deasupra unui tabel cu analizele recente și detecțiile lor"
+---
+
+## Problema
+
+O imprimare 3D poate dura ore întregi și, de obicei, rulează nesupravegheată. Când ceva nu merge (filamentul se încâlcește,
+un strat se deplasează, piesa se desprinde de pat), imprimanta continuă: irosește material și timp și se poate chiar
+defecta. Nimeni nu observă până nu se întoarce la ea.
+
+## Ce am construit
+
+Un sistem de monitorizare care urmărește imprimanta cu trei camere și recunoaște nouă tipuri de defecte în timp real.
+Modelul este o rețea YOLOv8x pe care am antrenat-o pe un set de date realizat și adnotat de mine. Atinge 89,2 % mAP50 și
+83,6 % recall și analizează un cadru în aproximativ 23 ms.
+
+Cele patru defecte care compromit o piesă (spaghetti, lipsa aderenței, deplasarea straturilor, deformarea) trimit imediat
+un e-mail; celelalte sunt înregistrate într-un panou live. Panoul arată prin WebRTC imaginile celor trei camere, cu
+detecțiile suprapuse, și un jurnal cu fiecare cadru analizat. Un comutator din panou oprește temporar captura de la
+distanță.
+
+## Arhitectura
+
+Partea locală este un Raspberry Pi 4B. MediaMTX transformă imaginile celor trei camere în fluxuri WebRTC, publicate printr-un
+tunel Cloudflare, iar un mic serviciu Python trimite cadrele către Google Cloud Pub/Sub.
+
+În cloud, o funcție Cloud Function de distribuție trimite fiecare cadru către un endpoint Vertex AI care rulează modelul pe un
+GPU T4 și elimină cadrele mai vechi de 5 s, astfel încât un model repornit să nu fie copleșit de cadrele acumulate. Modelul
+publică rezultatul pentru fiecare cadru, chiar și gol; o a doua funcție îl salvează în Firestore, declanșează alertele și
+trimite e-mailurile. Panoul este o pagină JavaScript simplă pe Firebase Hosting, care urmărește modificările din Firestore.
+Întreaga infrastructură este definită în Terraform.
+
+## Ce am învățat
+
+Construind tot drumul, de la camera de pe imprimantă până la e-mailul de alertă, am învățat că modelul este cea mai mică
+parte a unui sistem funcțional. Cea mai multă muncă a mers în ce se întâmplă în jurul lui: aducerea sigură a cadrelor de pe
+Pi, protejarea unui endpoint cu GPU de cadrele acumulate și ținerea costului sub control, fiindcă GPU-ul T4 este singura
+parte care costă cu adevărat.

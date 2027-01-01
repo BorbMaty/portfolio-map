@@ -1,0 +1,78 @@
+# Romanian text of ../cv.yaml. Same entries in the same order: the build fails if a list has a different length.
+# Email and links come from ../cv.yaml.
+name: Mátyás-Levente Borbáth
+headline: Licență în calculatoare — ML, XR, cloud
+location: Târgu Mureș, România
+summary: >-
+  Am absolvit studiile de licență în calculatoare (Sapientia, 2026) și urmez masteratul de sisteme mecatronice avansate.
+  Dezvolt software care vede, simulează și monitorizează lumea fizică: un sistem AI în cloud care detectează defectele de
+  imprimare 3D (lucrarea mea de licență, publicată la AMIRA 2026) și un simulator VR de tractor pentru Meta Quest 2. Am
+  predat programare copiilor și adolescenților de 7–18 ani și am condus echipe de voluntari ca organizator principal al
+  Săptămânii Bobocilor din universitate.
+education:
+  - degree: Master (MSc), Sisteme mecatronice avansate
+    school: Universitatea Sapientia, Târgu Mureș
+    period: oct. 2026 – prezent
+    details: []
+  - degree: Licență (BSc), Calculatoare
+    school: Universitatea Sapientia, Târgu Mureș
+    period: sept. 2022 – iul. 2026
+    details:
+      - "Lucrare de licență: monitorizarea procesului de imprimare 3D și detectarea defectelor cu inteligență artificială"
+      - >-
+        Discipline principale: programare și proiectare software; inteligență artificială; proiectarea și programarea
+        sistemelor cu microprocesoare; sisteme de operare și arhitectura calculatoarelor; rețele de calculatoare
+  - degree: Bacalaureat
+    school: Colegiul Reformat (Református Kollégium), Sfântu Gheorghe
+    period: sept. 2018 – iul. 2022
+    details: []
+publications:
+  - title: Real-Time 3D Printing Process Monitoring and Fault Detection on Cloud-based Deep Learning
+    authors: Áron Fehér, Zoltán Szántó, Mátyás-Levente Borbáth
+    venue: AMIRA
+    year: "2026"
+    note: "Secțiunea: Data-driven Modelling of Engineering Systems / Drone Technologies and Industrial Applications"
+awards:
+  - { title: "Conferința științifică studențească MTDK: premiul I", year: "2026" }
+  - { title: "Conferința științifică studențească a facultății (TDK): premiul II", year: "2026" }
+  - { title: "Conferința națională științifică studențească (OTDK): două nominalizări", year: "2026" }
+skills:
+  - { group: Programare, items: [C, C++, Python, Java, JavaScript, SQL, Bash, VHDL, MongoDB] }
+  - { group: AI / învățare automată și cloud, items: [YOLOv8, vedere artificială, pipeline-uri ML, Google Cloud, Terraform] }
+  - { group: LLM / agenți, items: [Claude Code, agenți AI, prompt engineering, MCP] }
+  - { group: Rețele, items: [supraveghere cu camere IP, proiectare de rețele, lucru pe teren] }
+  - group: Electronică
+    items: [electronică analogică și digitală, VHDL, "sisteme cu microprocesoare (nivel universitar, noțiuni de bază)"]
+  - { group: Hardware / fabricație, items: [Raspberry Pi, imprimare 3D FDM (PLA/PETG), Prusa Slicer, Bambu Slicer] }
+  - group: Instrumente
+    items: [Git, GitHub, Linux, VS Code, Unity, LaTeX, MS Office, Google Workspace, Sony Vegas Pro, Photoshop]
+experience:
+  - title: Instructor de programare
+    org: LogiScool, Târgu Mureș
+    period: oct. 2025 – iun. 2026
+    details:
+      - Cursuri săptămânale de programare și competențe digitale pentru 7–18 ani, după programa certificată LogiScool
+      - Predare de la programarea vizuală, pe blocuri, până la limbajele bazate pe text (Python, JavaScript)
+      - Adaptarea lecțiilor la nivelul fiecărei grupe; dezvoltarea gândirii creative și a rezolvării de probleme
+  - title: Practicant rețele și IT
+    org: ICCO Smart Solutions, Ghimbav
+    period: iun. 2024 (3 săptămâni)
+    details:
+      - Întocmirea și punerea în practică a planurilor de rețea pentru sisteme de supraveghere cu camere IP
+      - Instalarea, configurarea și conectarea în rețea a camerelor IP la fața locului
+volunteering:
+  - title: Membru, organizația studențească
+    org: Universitatea Sapientia, Târgu Mureș
+    period: sept. 2022 – prezent
+    details:
+      - Membru activ; voluntar la numeroase evenimente universitare
+      - Organizator principal al Săptămânii Bobocilor în 2023 și 2024, cu coordonarea logisticii, a echipelor și a programului
+  - title: Cercetaș
+    org: Detașamentul de cercetași nr. 115 Bölöni Farkas Sándor, Sfântu Gheorghe
+    period: iun. 2016 – 2022
+    details:
+      - Șase ani de muncă în echipă, conducere și serviciu în folosul comunității
+languages:
+  - { name: maghiară, level: limbă maternă }
+  - { name: engleză, level: B2 }
+  - { name: română, level: B1 }
